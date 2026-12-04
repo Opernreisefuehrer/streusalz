@@ -7,6 +7,7 @@ import type { Database } from "./db";
 import type { MailRow, DocumentRow } from "./orders";
 import { buildPdf } from "./pdf";
 import { AppError } from "./errors";
+import { orderReceiptHtml, ORDER_RECEIPT_LOGO_CID, ORDER_RECEIPT_SUBJECT_PREFIX } from "./order-receipt-email";
 
 export async function drainOutbox(db: Database, limit = 6, orderId?: string) {
   let sent = 0;
@@ -46,11 +47,16 @@ export async function drainOutbox(db: Database, limit = 6, orderId?: string) {
           auth: { user: process.env.SMTP_USER!, pass: process.env.SMTP_PASSWORD! },
           connectionTimeout: 8000, greetingTimeout: 8000, socketTimeout: 10000,
         });
+      const receipt = !mail.document_id && mail.subject.startsWith(ORDER_RECEIPT_SUBJECT_PREFIX);
       const result = await transport.sendMail({
         from: process.env.MAIL_FROM || "info@streusalz-grosshandel.de", to: mail.recipient,
         subject: mail.subject, text: mail.body,
+        ...(receipt ? { html: orderReceiptHtml(mail.subject, mail.body) } : {}),
         messageId: `<${mail.id}@streusalz-grosshandel.de>`,
-        attachments: attachment ? [attachment] : [],
+        attachments: [
+          ...(attachment ? [attachment] : []),
+          ...(receipt ? [{ filename: "streusalz-logo.png", path: join(process.cwd(), "public", "images", "streusalz-logo.png"), cid: ORDER_RECEIPT_LOGO_CID, contentType: "image/png", contentDisposition: "inline" as const }] : []),
+        ],
       });
       if (preview) {
         await mkdir(".mail-preview", { recursive: true });

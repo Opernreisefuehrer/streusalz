@@ -311,9 +311,14 @@ test("postcode all-in prices are invalidated and fetched again when quantity, pr
 test("receipt explains customer delivery coordination without exposing internal procurement", async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem("streusalz-receipt", JSON.stringify({ number: "B-2026-123456", mailPending: false })));
   await page.goto("/danke");
+  await expect(page).toHaveTitle("Bestellungseingang | Streusalz Großhandel");
+  await expect(page.locator("main")).toContainText("Die Eingangsbestätigung wurde zum Versand übergeben.");
+  await expect(page.locator("main")).toContainText("Wir melden uns unverzüglich bei Ihnen.");
+  await expect(page.locator("main")).toContainText("noch keine Auftragsannahme oder Lieferzusage");
+  await expect(page.locator("main")).not.toContainText("Bestellbestätigung");
   await expect(page.locator("main ol li")).toHaveText([
     "Wir stimmen die Lieferung mit Ihnen ab.",
-    "Anschließend erhalten Sie Ihre Auftragsbestätigung und Rechnung per E-Mail.",
+    "Bei ausdrücklicher Annahme Ihres Angebots erhalten Sie Ihre Auftragsbestätigung und Rechnung per E-Mail.",
     "Nach der Lieferung erhalten Sie Ihren Lieferschein per E-Mail.",
     "Ihre Zahlung ist 14 Tage nach tatsächlicher Lieferung fällig.",
   ]);

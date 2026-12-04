@@ -234,7 +234,17 @@ kein abweichender, adressbasierter Preis stillschweigend eingesetzt.
 Neue Rechnungszeilen tragen `deliveryIncluded: true` und weisen ausschliesslich
 den Gesamtpreis inklusive Lieferung aus. Alte Rechnungssnapshots ohne diese
 Markierung behalten ihre bisherige Darstellung mit separaten Positionen.
-Danke-Mails nennen ebenfalls nur den Gesamtpreis inklusive Lieferung.
+Die Kunden-Eingangsbestaetigung nennt ebenfalls nur den Gesamtpreis inklusive
+Lieferung. Ihr Betreff lautet `Eingangsbestätigung Ihrer Bestellung <Nummer>`.
+Sie bestaetigt ausschliesslich den Eingang, kuendigt unverzuegliche Rueckmeldung
+an und ist ausdruecklich keine Auftragsannahme, Rechnung oder Lieferzusage.
+Neue Eingangsbestaetigungen werden als HTML-Mail im Markendesign und mit
+vollstaendiger Textalternative versendet. Das Logo ist als Inline-CID-Anhang
+eingebettet, nicht als extern nachzuladendes Bild; es gibt keine Trackingpixel.
+Die HTML-Darstellung verwendet den unveraendert gespeicherten Nachrichtentext;
+Kundenangaben werden HTML-escaped. Der gemeinsame Betreff-Praefix waehlt nur
+diese Vorlage aus; Adminmails, bestehende Warteschlangentexte und spaetere
+Auftragsannahmen mit Rechnungs-PDF bleiben unveraendert.
 Ausgestellte Dokumentdaten sind unveränderliche Snapshots. Die Verwaltung bietet PDF-Downloads,
 Suche, Statusfilter, Pagination und ein Auftragsprotokoll. Stornierung, Gutschriften,
 Buchhaltungsexport, Zahlungsabgleich und Lieferanten-API sind nicht implementiert.

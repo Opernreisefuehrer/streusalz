@@ -9,6 +9,7 @@ import { drainOutbox } from "../src/lib/mail";
 import { buildPdf } from "../src/lib/pdf";
 import { fixture } from "./fixtures";
 import { legalTexts } from "../src/lib/legal";
+import { ORDER_RECEIPT_LOGO_CID, ORDER_RECEIPT_SUBJECT_PREFIX } from "../src/lib/order-receipt-email";
 
 const sendMail = vi.hoisted(() => vi.fn());
 vi.mock("nodemailer", () => ({ default: { createTransport: () => ({ sendMail }) } }));
@@ -59,6 +60,16 @@ describe("persistent PostgreSQL order lifecycle", () => {
     expect(sendMail).toHaveBeenCalledTimes(4);
     expect(sendMail.mock.calls[3][0].to).toBe("admin@example.invalid");
     expect(sendMail.mock.calls[3][0].text).toContain(`/admin/bestellungen/${order.id}`);
+    expect(sendMail.mock.calls[3][0]).not.toHaveProperty("html");
+    for (const [mail] of sendMail.mock.calls.slice(0, 3)) {
+      expect(mail.subject).toBe(`${ORDER_RECEIPT_SUBJECT_PREFIX}${order.number}`);
+      expect(mail.text).toContain("melden uns unverzüglich bei Ihnen");
+      expect(mail.text).toContain("keine Auftragsbestätigung und keine Annahme Ihres Angebots");
+      expect(mail.text).not.toContain("Voraussichtlicher Liefertermin:");
+      expect(mail.html).toContain("Ihre Bestellung ist eingegangen.");
+      expect(mail.html).toContain(`src="cid:${ORDER_RECEIPT_LOGO_CID}"`);
+      expect(mail.attachments).toEqual([expect.objectContaining({ cid: ORDER_RECEIPT_LOGO_CID, contentType: "image/png", contentDisposition: "inline" })]);
+    }
     expect(sendMail.mock.calls[0][0].text).toContain("14 Tage nach tatsächlicher Lieferung");
     expect(sendMail.mock.calls[0][0].text).toContain("Zahlbar ohne Abzug. Kein Skonto.");
     expect(sendMail.mock.calls[0][0].text).toContain("Wir stimmen die Lieferung mit Ihnen ab.");
@@ -218,7 +229,7 @@ describe("persistent PostgreSQL order lifecycle", () => {
     const start = sendMail.mock.calls.length;
     expect(await drainOutbox(db, 6, order.id)).toEqual({ sent: 3, failed: 0, pending: 0 });
     expect(sendMail.mock.calls.slice(start).map(call => call[0].subject)).toEqual([
-      expect.stringContaining("Vielen Dank"), expect.stringContaining("Rechnung"), expect.stringContaining("Lieferschein"),
+      expect.stringContaining("Eingangsbestätigung"), expect.stringContaining("Rechnung"), expect.stringContaining("Lieferschein"),
     ]);
   });
   it("supports extended Latin and Cyrillic names in real PDF documents", async () => {
