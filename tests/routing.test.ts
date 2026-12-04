@@ -6,7 +6,10 @@ beforeEach(() => { vi.stubEnv("ORS_API_KEY", "test-only-key"); });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 function mockedRouting(matrix: (number | null)[][], postcode = "55118", confidence = .99) {
   const fetchMock = vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
-    const body = String(url).includes("geocode") && options?.method === "GET" ? { features: [{ geometry: { coordinates: [8.25, 50] }, properties: { label: "Teststraße, 55118 Mainz", postalcode: postcode, country_a: "DEU", region_a: "RP", confidence, layer: "address" } }] } : { distances: matrix };
+    const endpoint = new URL(String(url));
+    expect(endpoint.origin).toBe("https://api.heigit.org");
+    expect(endpoint.pathname).toBe(String(url).includes("search") ? "/pelias/v1/search" : "/openrouteservice/v2/matrix/driving-hgv");
+    const body = endpoint.pathname === "/pelias/v1/search" && options?.method === "GET" ? { features: [{ geometry: { coordinates: [8.25, 50] }, properties: { label: "Teststraße, 55118 Mainz", postalcode: postcode, country_a: "DEU", region_a: "RP", confidence, layer: "address" } }] } : { distances: matrix };
     return new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -32,12 +35,13 @@ describe("server-only road route", () => {
       ? Response.json({ error: { code: 6010 } }, { status: 404 }) : geocode(url, options));
     await expect(calculateRoute(fixture().input)).rejects.toMatchObject({ status: 422, code: "manual_quote_required" });
   });
-  it.each(["36381", "65719"])("routes postcode %s directly with bounded postcode-only snapping and persistent caching", async postcode => {
+  it.each(["36381", "65719", "65428"])("routes postcode %s directly with bounded postcode-only snapping and persistent caching", async postcode => {
     const fetchMock = vi.fn(async (url: string, options?: RequestInit) => {
-      expect(url).toContain("/directions/driving-hgv/json");
+      expect(url).toBe("https://api.heigit.org/openrouteservice/v2/directions/driving-hgv/json");
       const body = JSON.parse(String(options?.body));
       expect(body).toMatchObject({ preference: "recommended", units: "m", geometry: false, radiuses: [350, 5000] });
       if (postcode === "36381") expect(body.coordinates[1]).toEqual([9.5829, 50.3655]);
+      if (postcode === "65428") expect(body.coordinates[1]).toEqual([8.4225, 49.9896]);
       return Response.json({ routes: [{ summary: { distance: 1471234 } }] });
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -51,7 +55,7 @@ describe("server-only road route", () => {
   it("preserves directed community distance checks using directions instead of an unavailable matrix", async () => {
     let reverseDistance = 20001;
     const fetchMock = vi.fn(async (url: string, options?: RequestInit) => {
-      if (url.includes("geocode")) {
+      if (url.includes("/pelias/v1/search")) {
         const text = new URL(url).searchParams.get("text")!;
         const second = text.includes("Second");
         return Response.json({ features: [{ geometry: { coordinates: [second ? 8.3 : 8.2, 50] }, properties: {
@@ -86,7 +90,7 @@ describe("server-only road route", () => {
     input.deliveries[0].address = { street: "Teststraße 39", postcode: "65719", city: "Hofheim" };
     const properties = { label: "Teststraße 39, Hofheim am Taunus", street: "Teststr.", housenumber: "39", localadmin: "Hofheim am Taunus", country_a: "DEU", region_a: "HE", confidence: 1, layer: "address" };
     let features = [{ geometry: { coordinates: [8.4493, 50.0902] }, properties }];
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(url.includes("geocode")
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(url.includes("/pelias/v1/search")
       ? { features } : { distances: [[0, 1500000], [1500000, 0]] }))));
     await expect(calculateRoute(input)).resolves.toMatchObject({ states: ["HE"], labels: ["Teststraße 39, 65719 Hofheim"] });
     for (const change of [{ housenumber: "40" }, { street: "Andere Straße" }, { localadmin: "Frankfurt", locality: "Frankfurt" }, { postalcode: "10115" }, { confidence: .4 }]) {

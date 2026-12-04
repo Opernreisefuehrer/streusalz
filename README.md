@@ -185,6 +185,10 @@ innerhalb von maximal 5.000 Metern an eine Lkw-befahrbare Strasse angebunden
 werden; der interne Startpunkt behaelt 350 Meter. So scheitern laendliche
 PLZ-Ortspunkte nicht am normalen 350-Meter-Suchradius. Exakte Lieferadressen
 und die beidseitige 20-km-Grenze fuer Gemeinschaften werden nicht aufgeweicht.
+Die Anbieterabfragen verwenden `https://api.heigit.org/openrouteservice/v2/`
+fuer Directions und Matrix sowie `https://api.heigit.org/pelias/v1/search`
+fuer die Adresssuche. Die alte Domain `api.openrouteservice.org` ist abgeschaltet
+(HTTP 410); vorhandene `ORS_API_KEY` bleiben am neuen Endpunkt gueltig.
 Kann der Anbieter fuer ein Ziel keine Route oder Strassenanbindung finden
 (Directions 2009/2010, Matrix 6010 oder nicht erreichbare Matrix-Ziele), bietet
 der Checkout ein persoenliches Lieferangebot per E-Mail an. Die Antwort enthaelt

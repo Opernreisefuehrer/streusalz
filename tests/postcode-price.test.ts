@@ -23,7 +23,7 @@ afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.clearAllMocks();
 
 function mockRouting(distances: (number | null)[][] = [[0, 1500125], [9000000, 0]]) {
   const mock = vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
-    if (String(url).includes("geocode")) {
+    if (String(url).includes("/pelias/v1/search")) {
       return Response.json({ features: [{
         geometry: { coordinates: [8.5, 50] },
         properties: { label: "Teststraße, 65719 Hofheim", postalcode: "65719", country_a: "DEU", region_a: "HE", confidence: .99, layer: "address" },

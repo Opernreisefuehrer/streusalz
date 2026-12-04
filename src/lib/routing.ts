@@ -37,7 +37,8 @@ async function routingRequest(path: string, body?: unknown) {
   if (!key) throw new AppError("Die Preisberechnung ist noch nicht eingerichtet. Bitte fragen Sie Ihren Gesamtpreis inklusive Lieferung per E-Mail an.", 503);
   let response: Response;
   try {
-    response = await fetch(`https://api.openrouteservice.org/${path}`, {
+    const servicePath = path.startsWith("geocode/") ? path.replace(/^geocode\//, "pelias/v1/") : `openrouteservice/${path}`;
+    response = await fetch(`https://api.heigit.org/${servicePath}`, {
       method: body ? "POST" : "GET",
       headers: { Authorization: key, "Content-Type": "application/json" },
       ...(body ? { body: JSON.stringify(body) } : {}),
