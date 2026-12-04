@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isLiveReady, isSiteIndexable, requireCheckout } from "../src/lib/config";
 import robots from "../src/app/robots";
 import sitemap from "../src/app/sitemap";
+import { renderToStaticMarkup } from "react-dom/server";
+import Home from "../src/app/page";
 
 beforeEach(() => {
   vi.stubEnv("NODE_ENV", "production");
@@ -14,6 +16,26 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("production indexing without prematurely enabling orders", () => {
+  it("links the canonical website and organization and marks up only the visible FAQ answers", () => {
+    const html = renderToStaticMarkup(Home());
+    const json = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1];
+    if (!json) throw new Error("The homepage structured data is missing.");
+    const data = JSON.parse(json);
+    const graph = data["@graph"];
+    const website = graph.find((entry: { "@type": string }) => entry["@type"] === "WebSite");
+    const organization = graph.find((entry: { "@type": string }) => entry["@type"] === "Organization");
+    const faq = graph.find((entry: { "@type": string }) => entry["@type"] === "FAQPage");
+    expect(website.url).toBe("https://www.streusalz-grosshandel.de/");
+    expect(website.publisher["@id"]).toBe(organization["@id"]);
+    expect(new URL(organization.logo.url).origin).toBe(new URL(website.url).origin);
+    expect(faq.mainEntity).toHaveLength((html.match(/class="faq"/g) ?? []).length);
+    for (const question of faq.mainEntity) {
+      expect(html).toContain(`<summary>${question.name}<span`);
+      expect(html).toContain(`<p>${question.acceptedAnswer.text}</p>`);
+    }
+    expect(html).not.toContain('"aggregateRating"');
+    expect(html).not.toContain('"offers"');
+  });
   it("allows the public site while keeping checkout closed and private routes excluded", async () => {
     expect(isSiteIndexable()).toBe(true);
     expect(isLiveReady()).toBe(false);

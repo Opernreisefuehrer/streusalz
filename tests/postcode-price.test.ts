@@ -138,10 +138,10 @@ describe("binding postcode prices including delivery", () => {
     expect(result.quote.netCents).toBe(initial.price.netCents);
     expect(result.quote.vatCents).toBe(initial.price.vatCents);
     expect(result.quote.grossCents).toBe(initial.price.grossCents);
-    expect(result.quote.lines[0]).toMatchObject({ deliveryIncluded: true, state: "HE", resolvedAddress: "Teststraße, 65719 Hofheim" });
+    expect(result.quote.lines[0]).toMatchObject({ deliveryIncluded: true, state: "HE", resolvedAddress: "Teststraße 1, 65719 Hofheim" });
     expect(result.quote.netCents).not.toBe(priceQuote(input, { metres: 3000000, states: ["HE"], labels: ["Hofheim"] }).netCents);
     expect(acceptedQuote(result.token, input).grossCents).toBe(initial.price.grossCents);
-    expect(mock).toHaveBeenCalledTimes(2);
+    expect(mock).not.toHaveBeenCalled();
     const otherStreet = { ...input, deliveries: [{ ...input.deliveries[0], address: { ...input.deliveries[0].address, street: "Andere Straße 9" } }] };
     expect((await createQuote(otherStreet, initial.token)).quote.netCents).toBe(initial.price.netCents);
     expect(() => acceptedQuote(result.token, otherStreet)).toThrow();
@@ -214,11 +214,40 @@ describe("binding postcode prices including delivery", () => {
     expect(acceptedQuote(final.token, input).items).toEqual(previousPrice.items);
     expect(initial.price.netCents).toBe(1340650);
   });
-  it("still rejects unreachable full delivery addresses even with a valid postcode price", async () => {
+  it.each(["Heinrichstr. 15", "Heinrichstraße 15", "HEINRICHSTRASSE 15"])("accepts the customer's address %s with a valid postcode price without querying the geocoder or exact-address routes", async street => {
     mockRouting();
-    const initial = await createPostcodePrice(selection);
-    mockRouting([[0, null], [null, 0]]);
-    await expect(createQuote(quoteInput(), initial.token)).rejects.toThrow("befahrbare");
+    const selected = { ...selection, postcode: "65428" };
+    const initial = await createPostcodePrice(selected);
+    const mock = vi.fn(async () => { throw new Error("Address services must not be called for a single recipient."); });
+    vi.stubGlobal("fetch", mock);
+    const input = { ...quoteInput(), deliveries: [{ tonnes: 23, address: { street, postcode: "65428", city: "Rüsselsheim" } }] };
+    const result = await createQuote(input, initial.token);
+    expect(result.quote.lines[0]).toMatchObject({ state: "HE", resolvedAddress: `${street}, 65428 Rüsselsheim` });
+    expect(acceptedQuote(result.token, input).addressValidation).toBe("postcode");
+    expect(result.quote.netCents).toBe(initial.price.netCents);
+    expect(acceptedQuote(result.token, input).input.deliveries[0].address).toEqual(input.deliveries[0].address);
+    expect(mock).not.toHaveBeenCalled();
+  });
+  it("rejects unknown postcodes for a single recipient before accepting the address", async () => {
+    const mock = mockRouting();
+    const input = quoteInput();
+    input.deliveries[0].address.postcode = "00000";
+    await expect(createQuote(input)).rejects.toThrow("keine Koordinaten");
+    expect(mock).not.toHaveBeenCalled();
+  });
+  it("calculates a single-recipient quote without a previous price using only the postcode route", async () => {
+    const mock = mockRouting();
+    const result = await createQuote(quoteInput());
+    expect(result.quote.lines[0]).toMatchObject({ state: "HE", resolvedAddress: "Teststraße 1, 65719 Hofheim" });
+    expect(mock).toHaveBeenCalledTimes(1);
+    expect(String(mock.mock.calls[0][0])).toContain("/directions/driving-hgv/json");
+    expect(JSON.parse(String(mock.mock.calls[0][1]?.body)).coordinates[1]).toEqual(germanPostcodes.postcodes["65719"]);
+  });
+  it("keeps the automatic address check for communities even when a postcode price was previously available", async () => {
+    const mock = mockRouting();
+    const input = fixture([12, 11]).input;
+    await expect(createQuote(input)).rejects.toThrow("eindeutig");
+    expect(mock).toHaveBeenCalled();
   });
   it("preserves the postcode price through the quote API and ignores client-supplied amounts", async () => {
     mockRouting();

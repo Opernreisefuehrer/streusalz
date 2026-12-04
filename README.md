@@ -44,7 +44,14 @@ jeder neuen Bestellung ueber dieselbe Versandwarteschlange mit Wiederholungen.
 Identische Empfaenger werden nur einmal benachrichtigt; der Adminlogin bleibt
 unveraendert. Es werden keine SMS verschickt.
 
-Fehlt einer Adressantwort des Routendienstes die PLZ, wird sie nur bei genau
+Einzelbestellungen pruefen die Liefer-PLZ im lokalen deutschen PLZ-Verzeichnis
+und uebernehmen Strasse, Hausnummer und Ort wie eingegeben. Weder Geocodierung
+noch eine Route zur Hausadresse sind dafuer erforderlich. Der signierte PLZ-Preis
+bleibt unveraendert. Das Bundesland fuer die Lieferterminprognose kommt ebenfalls
+aus der lokalen PLZ-Tabelle. `addressValidation: "postcode"` kennzeichnet neue
+Einzelangebote und gespeicherte Auftraege; die Verwaltung weist auf die manuelle
+Pruefung der genauen Lieferbarkeit vor Auftragsannahme hin.
+Fehlt bei einer Gemeinschaftsbestellung einer Adressantwort des Routendienstes die PLZ, wird sie nur bei genau
 einem eindeutigen Treffer mit passender Strasse, Hausnummer und Gemeinde sowie
 hoechstens 10 km Abstand zum gebuendelten PLZ-Mittelpunkt akzeptiert. Eine
 abweichende vorhandene PLZ wird nicht uebergangen. Anbieter-Sperren oder
@@ -164,8 +171,9 @@ inklusive Lieferung. Diese Aufteilung wird im signierten Preis mitgebunden
 und unveraendert in die gemeinsame Rechnung und den Lieferschein uebernommen.
 Der Preis gilt 30 Minuten, laengstens bis zum Tageswechsel in Europe/Berlin,
 fuer dieselbe PLZ, Menge und Gebindeart. Strasse und Hausnummer aendern ihn nicht.
-`/api/quote` prueft die vollstaendige Lieferadresse und uebernimmt mit
-`postcodePriceToken` exakt den zuvor angezeigten Preis. Die Adresspruefung
+`/api/quote` uebernimmt bei Einzelbestellungen die vollstaendige Lieferadresse
+wie eingegeben und mit `postcodePriceToken` exakt den zuvor angezeigten Preis.
+Die PLZ wird lokal auf Vorhandensein geprueft. Die Preisbestaetigung
 verlaengert dessen Gueltigkeit nicht. Ohne vorherigen Preisabruf berechnet
 `/api/quote` dieselbe PLZ-basierte Preisgrundlage selbst.
 Der PLZ-Token allein erlaubt keine Bestellung; dafuer bleibt der an die
@@ -178,7 +186,9 @@ gelesen, nicht ueber die lueckenhafte reine PLZ-Suche des Geocoders.
 Quelle: [GeoNames Deutschland-Postleitzahlen](https://download.geonames.org/export/zip/DE.zip),
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 Die abgeleitete Tabelle enthaelt je PLZ den ersten Ortspunkt mit der hoechsten
-in der Quelldatei angegebenen Genauigkeit, nicht die genaue Kundenanschrift.
+in der Quelldatei angegebenen Genauigkeit, nicht die genaue Kundenanschrift,
+sowie die Bundeslandzuordnung fuer die Lieferterminprognose. PLZ ohne deutsches
+Bundesland benoetigen ein persoenliches Lieferangebot.
 Die PLZ-Preisberechnung verwendet direkt eine echte gerichtete HGV-Directionsroute,
 nicht das separate Matrixkontingent. Nur der ungefaehre PLZ-Zielpunkt darf
 innerhalb von maximal 5.000 Metern an eine Lkw-befahrbare Strasse angebunden
@@ -200,11 +210,15 @@ Die Namensnennung steht auch direkt am PLZ-Rechner. Es findet keine Anfrage
 an GeoNames beim Seitenaufruf oder bei der Berechnung statt.
 Zur Aktualisierung DE.zip herunterladen, DE.txt entpacken und
 `node scripts\import-postcodes.mjs <Pfad-zur-DE.txt>` ausfuehren.
+Mit `--states-only` wird nur die Bundeslandzuordnung aktualisiert; vorhandene
+PLZ-Koordinaten und damit Preisgrundlagen bleiben unveraendert.
 Fehlende PLZ werden ausdruecklich gemeldet; bei einer Einzelbestellung wird
 kein abweichender, adressbasierter Preis stillschweigend eingesetzt.
 
-1. Server prüft Mengen und Adressen und berechnet die echte Straßenroute über
-   OpenRouteService (Adress-Geocoding und `driving-hgv`-Distanzmatrix).
+1. Server prüft Mengen und vorhandene deutsche Liefer-PLZ. Bei Einzelbestellungen
+   wird die eingegebene Hausadresse uebernommen; die Preisbasis ist die echte
+   PLZ-Strassenroute. Nur Gemeinschaften benoetigen Adress-Geocoding und die
+   `driving-hgv`-Distanzmatrix fuer alle Lieferadressen.
 2. Der signierte Gesamtpreis gilt 30 Minuten, nur am Bestelltag und für dieselbe
    Preisauswahl. Der abschliessende Quote-Token bindet auch die Lieferadresse.
    Kundenseitig manipulierte Preise werden nicht übernommen.
@@ -281,6 +295,17 @@ Ohne explizite SEO-Einstellung bleibt die bisherige vollständige Shopfreigabe V
 `SITE_INDEXING_ENABLED=false` sperrt die Indexierung ausdrücklich auch beim fertigen Shop.
 Nach dem Deployment auf der echten Domain Robots-Metadaten, `robots.txt` und Canonical
 prüfen. Der deaktivierte Checkout bleibt `noindex` und fehlt in der Sitemap.
+
+Die Startseite verwendet einen beschreibenden Suchergebnis-Titel mit BigBags
+und 25-kg-Sackware, eine B2B-Beschreibung sowie eine thematisch passende H1.
+JSON-LD verbindet `Organization`, `WebSite` und `WebPage`; Name, Domain und Logo
+sind eindeutig zugeordnet. Die FAQ-Auszeichnung entspricht ausschliesslich den
+sichtbaren Fragen und Antworten. Es werden keine Bewertungen oder pauschalen
+Produktpreise erfunden. Google bestimmt Titel, Snippet, Platzierung und moegliche
+Zusatzdarstellungen selbst; FAQ-Rich-Results sind fuer diesen Shop nicht zugesagt.
+Nach Inhaltsaenderungen kann die Startseite in der Google Search Console zur
+erneuten Indexierung eingereicht werden. Aktualisierungen erscheinen erst nach
+erneutem Crawling und Verarbeiten durch die Suchmaschine.
 
 ### Produktionsprofil: Artfiles und Neon
 

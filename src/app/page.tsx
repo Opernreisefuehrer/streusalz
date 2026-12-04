@@ -16,10 +16,36 @@ const faqs = [
 ];
 export default function Home() {
   const company = seller();
+  const url = `${siteUrl()}/`;
+  const organizationId = `${url}#organization`;
+  const websiteId = `${url}#website`;
   const structuredData = {
-    "@context": "https://schema.org", "@type": "Organization", name: "Streusalz Großhandel",
-    url: siteUrl(), email: company.email,
-    address: { "@type": "PostalAddress", streetAddress: company.street, postalCode: company.postcode, addressLocality: company.city, addressCountry: "DE" },
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization", "@id": organizationId, name: "Streusalz Großhandel",
+        legalName: company.name, url, email: company.email,
+        logo: { "@type": "ImageObject", url: `${url}images/streusalz-logo.png` },
+        address: { "@type": "PostalAddress", streetAddress: company.street, postalCode: company.postcode, addressLocality: company.city, addressCountry: "DE" },
+        areaServed: { "@type": "Country", name: "Deutschland" },
+      },
+      {
+        "@type": "WebSite", "@id": websiteId, url, name: "Streusalz Großhandel",
+        alternateName: "streusalz-grosshandel.de", inLanguage: "de-DE", publisher: { "@id": organizationId },
+      },
+      {
+        "@type": "WebPage", "@id": `${url}#webpage`, url,
+        name: "Streusalz Großhandel: BigBags & 25-kg-Säcke kaufen",
+        inLanguage: "de-DE", isPartOf: { "@id": websiteId }, about: { "@id": organizationId },
+        hasPart: { "@id": `${url}#faq` },
+      },
+      {
+        "@type": "FAQPage", "@id": `${url}#faq`, inLanguage: "de-DE",
+        mainEntity: faqs.map(([question, answer]) => ({
+          "@type": "Question", name: question, acceptedAnswer: { "@type": "Answer", text: answer },
+        })),
+      },
+    ],
   };
   return (
     <main id="main">
@@ -29,7 +55,7 @@ export default function Home() {
         <div className="hero-shade" />
         <div className="container hero-content">
           <p className="eyebrow"><span className="dot" /> IHR WINTERVORRAT. PROFESSIONELL GEPLANT.</p>
-          <h1>Der Winter kommt.<br /><span>Sie sind bereit.</span></h1>
+          <h1>Streusalz Großhandel.<br /><span>Für Ihren Winterdienst.</span></h1>
           <p className="hero-copy">Streusalz Großhandel für Profis: BigBags und Sackware in großen Mengen. Bundesweit geliefert. Transparent kalkuliert. Auf Rechnung.</p>
           <div className="hero-actions"><Link href="/bestellen" className="button">Preis inkl. Lieferung <span aria-hidden="true">↗</span></Link><a href="#produkte" className="button button-glass">Produkte entdecken <span aria-hidden="true">↓</span></a></div>
           <div className="hero-facts"><span><b>23 t</b> ab einer Lkw-Ladung</span><span><b>5 Werktage</b> voraussichtliche Lieferzeit</span><span><b>14 Tage</b> Zahlungsziel nach Lieferung</span></div>

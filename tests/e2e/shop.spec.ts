@@ -1,11 +1,12 @@
 import { test, expect } from "@playwright/test";
 import type { Product, LoadItem } from "../../src/lib/catalog";
-test("homepage preserves the legacy search title, topic and canonical identity", async ({ page, request }) => {
+test("homepage exposes descriptive search metadata, its topic and canonical identity", async ({ page, request }) => {
   await page.goto("/");
-  const description = "Streusalz für Wege, Einfahrten und Straßen: BigBags und 25-kg-Säcke ab 23 Tonnen. Bundesweite Lieferung auf Rechnung für Gewerbe, Städte und Gemeinden.";
-  await expect(page).toHaveTitle("Streusalz Großhandel");
+  const title = "Streusalz Großhandel: BigBags & 25-kg-Säcke kaufen";
+  const description = "Streusalz im Großhandel kaufen: BigBags und 25-kg-Säcke ab 23 t. Lieferung deutschlandweit auf Rechnung für Gewerbe, Winterdienste, Städte und Gemeinden.";
+  await expect(page).toHaveTitle(title);
   await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", description);
-  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", "Streusalz Großhandel");
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", title);
   await expect(page.locator('meta[property="og:description"]')).toHaveAttribute("content", description);
   const canonical = page.locator('link[rel="canonical"]');
   await expect(canonical).toHaveCount(1);
@@ -19,7 +20,7 @@ test("homepage preserves the legacy search title, topic and canonical identity",
   await expect(page.locator(".spec-card")).toContainText("mind. 96 % NaCl · 0,1–5 mm");
   await expect(page.locator(".spec-card")).not.toContainText("Historische Spezifikation");
   const response = await request.get("/");
-  expect(await response.text()).toContain("<title>Streusalz Großhandel</title>");
+  expect(await response.text()).toContain("<title>Streusalz Großhandel: BigBags &amp; 25-kg-Säcke kaufen</title>");
   const legacy = await request.get("/index.html", { maxRedirects: 0 });
   expect(legacy.status()).toBe(308);
   expect(legacy.headers().location).toBe("/");
@@ -51,7 +52,7 @@ test("wholesale header uses the brand domain without duplicate slogans or overla
 test("professional storefront, navigation and responsive layout", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveTitle(/Streusalz Großhandel/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Der Winter kommt/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Streusalz Großhandel/);
   await expect(page.locator(".hero-image")).toBeVisible();
   expect(await page.locator(".hero-image").evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -211,10 +212,10 @@ test("postcode all-in price appears automatically and is preserved during addres
   await page.getByLabel("E-Mail-Adresse", { exact: true }).fill("test@example.invalid");
   await page.getByLabel("Telefon für die Lieferabstimmung").fill("0123456789");
   await orderShortcut.click();
-  await expect(page.getByRole("button", { name: /Lieferadresse prüfen & Gesamtpreis bestätigen/ })).toBeFocused();
-  await page.getByRole("button", { name: /Lieferadresse prüfen & Gesamtpreis bestätigen/ }).click();
+  await expect(page.getByRole("button", { name: /PLZ prüfen & Gesamtpreis bestätigen/ })).toBeFocused();
+  await page.getByRole("button", { name: /PLZ prüfen & Gesamtpreis bestätigen/ }).click();
   await expect(summary).toContainText("Teststraße 1, 55118 Mainz");
-  const confirmed = page.getByRole("status").filter({ hasText: "Lieferadresse bestätigt." });
+  const confirmed = page.getByRole("status").filter({ hasText: "Lieferadresse übernommen." });
   await expect(confirmed).toContainText("Sie können jetzt bestellen.");
   await expect(confirmed).toHaveCSS("background-color", "rgb(237, 247, 239)");
   await expect(page.locator('.message-error[role="alert"]')).toHaveCount(0);
@@ -353,7 +354,7 @@ test("community overview shows delivery-inclusive tonne and sack prices after ad
     await participant.getByLabel("Postleitzahl").fill("55118");
     await participant.getByLabel("Ort", { exact: true }).fill("Mainz");
   }
-  await page.getByRole("button", { name: /Lieferadresse prüfen & Gesamtpreis bestätigen/ }).click();
+  await page.getByRole("button", { name: /(?:Lieferadresse|PLZ) prüfen & Gesamtpreis bestätigen/ }).click();
   await expect(tonnePrice).toContainText("385,43");
   await expect(sackPrice).toContainText("9,64");
   await expect(summary).toContainText("8.865,00");
@@ -402,7 +403,7 @@ test("one order supports differently loaded trucks, correct product unit prices 
   expect(requests[0]).toMatchObject({ tonnes: 46, items: [{ product: "bigbag", tonnes: 23 }, { product: "bags", tonnes: 23 }] });
   await page.getByLabel("Lieferanschrift: Straße und Hausnummer").fill("Teststraße 1");
   await page.getByLabel("Ort", { exact: true }).fill("Hofheim");
-  await page.getByRole("button", { name: /Lieferadresse prüfen & Gesamtpreis bestätigen/ }).click();
+  await page.getByRole("button", { name: /(?:Lieferadresse|PLZ) prüfen & Gesamtpreis bestätigen/ }).click();
   await expect(summary).toContainText("Teststraße 1, 65719 Hofheim");
   expect(finalRequest).toMatchObject({ items: [{ product: "bigbag", tonnes: 23 }, { product: "bags", tonnes: 23 }], deliveries: [{ tonnes: 46 }], postcodePriceToken: "test-mixed-postcode-price-token" });
   await page.getByLabel("BigBags: Anzahl der 23-t-Ladungen").fill("2");
@@ -419,7 +420,7 @@ test("one order supports differently loaded trucks, correct product unit prices 
   await expect(summary).not.toHaveClass(/price-success/);
   await page.getByLabel("25-kg-Sackware: Anzahl der 23-t-Ladungen").fill("-1");
   await expect(summary).not.toHaveClass(/price-success/);
-  await expect(page.getByRole("button", { name: /Lieferadresse prüfen & Gesamtpreis bestätigen/ })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /(?:Lieferadresse|PLZ) prüfen & Gesamtpreis bestätigen/ })).toBeDisabled();
   await page.getByLabel("25-kg-Sackware: Anzahl der 23-t-Ladungen").fill("1");
   await expect(summary).toContainText("13.406,00");
   await page.getByText("Sonderfall: Gemeinschaftsbestellung mit weiteren Auftraggebern", { exact: true }).click();
@@ -450,9 +451,9 @@ test("quantity rules, product separation and clear missing routing configuration
   await expect(summary.locator(".summary-row").filter({ hasText: "Pro 25-kg-Sack netto inkl. Lieferung" })).toContainText("PLZ eingeben");
   await page.getByLabel("25-kg-Sackware: Anzahl der 23-t-Ladungen").fill("0.5");
   await expect(page.locator('.message-error[role="alert"]')).toContainText("23, 46, 69");
-  await expect(page.getByRole("button", { name: /Lieferadresse prüfen & Gesamtpreis bestätigen/ })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /(?:Lieferadresse|PLZ) prüfen & Gesamtpreis bestätigen/ })).toBeDisabled();
   await page.getByLabel("25-kg-Sackware: Anzahl der 23-t-Ladungen").fill("1");
-  await page.getByRole("button", { name: /Lieferadresse prüfen & Gesamtpreis bestätigen/ }).click();
+  await page.getByRole("button", { name: /(?:Lieferadresse|PLZ) prüfen & Gesamtpreis bestätigen/ }).click();
   await expect(page.locator('.message-error[role="alert"]')).toContainText("ausfüllen");
 });
 test("admin is protected and preview is not indexable", async ({ page, request }) => {

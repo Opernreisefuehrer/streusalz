@@ -12,6 +12,7 @@ const regions: Record<string, State> = {
 };
 const dispatchCoordinates = [23.8787, 47.1425];
 const postcodeCoordinates: Readonly<Record<string, number[]>> = germanPostcodes.postcodes;
+const postcodeStates: Readonly<Record<string, string>> = germanPostcodes.states;
 const geocodeSchema = z.object({
   features: z.array(z.object({
     geometry: z.object({ coordinates: z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]) }),
@@ -106,10 +107,20 @@ async function directionsDistances(coordinates: number[][], radiuses?: number[])
   await Promise.all(legs);
   return distances;
 }
-export async function calculatePostcodeDistance(postcode: string) {
+function coordinatesForPostcode(postcode: string) {
   postcode = postcodeSchema.parse(postcode);
   const coordinates = postcodeCoordinates[postcode];
   if (!coordinates) throw new AppError("Für diese Liefer-PLZ liegen noch keine Koordinaten vor. Bitte prüfen Sie die PLZ oder kontaktieren Sie uns für Ihren Preis inklusive Lieferung.");
+  return coordinates;
+}
+export function postcodeState(postcode: string): State {
+  coordinatesForPostcode(postcode);
+  const state = STATES.find(value => value === postcodeStates[postcode]);
+  if (!state) throw new AppError("Für diese PLZ ist kein deutsches Bundesland hinterlegt. Bitte kontaktieren Sie uns für ein persönliches Lieferangebot.", 422, "manual_quote_required");
+  return state;
+}
+export async function calculatePostcodeDistance(postcode: string) {
+  const coordinates = coordinatesForPostcode(postcode);
   // Approximate postcode points may be off-road; only their endpoint gets a wider, bounded search.
   const distances = await directionsDistances([dispatchCoordinates, coordinates], [350, 5000]);
   const metres = distances[0][1];

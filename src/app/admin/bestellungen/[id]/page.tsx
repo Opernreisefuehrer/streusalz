@@ -22,6 +22,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
   const pending = mails.some(mail => mail.status === "failed" || mail.status === "pending" || mail.status === "sending");
   return <div className="container admin-shell"><div className="breadcrumbs"><Link href="/admin">Bestellverwaltung</Link> / {order.number}</div><div className="admin-top"><div><h1>{order.number}</h1><p style={{ whiteSpace: "pre-line" }}>{productContents(order.snapshot.product, order.snapshot.quote.totalTonnes, order.snapshot.items)}</p></div><span className={`badge badge-${order.status}`}>{STATUS_LABELS[order.status]}</span></div>
     {pending && <div className="message message-info">Mindestens eine E-Mail ist noch nicht erfolgreich zum Versand übergeben worden. Der Auftragsstatus und der E-Mail-Versandstatus sind getrennt; bitte unten prüfen.</div>}
+    {order.snapshot.quote.addressValidation === "postcode" && <div className="message message-info">Die Liefer-PLZ wurde geprüft. Straße, Hausnummer und Ort wurden vom Kunden übernommen, nicht automatisch verifiziert. Bitte die genaue Lieferbarkeit vor Auftragsannahme manuell klären.</div>}
     <div className="admin-detail-grid"><div><section className="panel"><p className="eyebrow">UNTERNEHMEN & TEILBETRÄGE</p><h2>Lieferungen und Rechnungen</h2>{order.snapshot.participants.map((participant, index) => {
       const line = order.snapshot.quote.lines[index];
       const deliveredOn = order.delivered_dates?.[index];

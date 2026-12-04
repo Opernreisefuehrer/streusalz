@@ -2,9 +2,9 @@ import "server-only";
 import { z } from "zod";
 import { isDeepStrictEqual } from "node:util";
 import { PRODUCTS, TRUCK_TONNES, type LoadItem, type Product } from "./catalog";
-import { addWorkingDays, berlinDate, STATES } from "./delivery-date";
+import { addWorkingDays, berlinDate, STATES, type State } from "./delivery-date";
 import { postcodePriceInputSchema, quoteInputSchema, type PostcodePriceInput, type QuoteInput } from "./validation";
-import { calculatePostcodeDistance, calculateRoute } from "./routing";
+import { calculatePostcodeDistance, calculateRoute, postcodeState } from "./routing";
 import { signToken, verifyToken } from "./tokens";
 import { AppError } from "./errors";
 
@@ -23,6 +23,7 @@ const lineSchema = z.object({
 const pricedItemsSchema = z.array(z.object({ product: z.enum(["bigbag", "bags"]), tonnes: z.number().int().positive(), netCents: z.number().int().nonnegative() }));
 export const quoteSchema = z.object({
   input: quoteInputSchema,
+  addressValidation: z.literal("postcode").optional(),
   createdOn: z.string(),
   totalTonnes: z.number().int(),
   trucks: z.number().int(),
@@ -94,11 +95,15 @@ export function proportionalShares(totalCents: number, weights: number[]) {
   }
   return shares;
 }
-export function priceQuote(input: QuoteInput, route: Awaited<ReturnType<typeof calculateRoute>>, now = new Date(), fixedFreightCents?: number): Quote {
+export function priceQuote(input: QuoteInput, route: { states: State[]; labels: string[]; metres?: number }, now = new Date(), fixedFreightCents?: number): Quote {
   input = quoteInputSchema.parse(input);
   const totalTonnes = input.deliveries.reduce((sum, delivery) => sum + delivery.tonnes, 0);
   const trucks = totalTonnes / TRUCK_TONNES;
-  const freightCents = fixedFreightCents ?? roadFreightCents(route.metres, trucks);
+  let freightCents = fixedFreightCents;
+  if (freightCents === undefined) {
+    if (route.metres === undefined) throw new AppError("Die Preisgrundlage fehlt. Bitte den Gesamtpreis erneut berechnen.", 503);
+    freightCents = roadFreightCents(route.metres, trucks);
+  }
   if (!Number.isSafeInteger(freightCents) || freightCents < 0 || !Number.isSafeInteger(goodsPrice(input.product, totalTonnes, input.items) + freightCents)) {
     throw new AppError("Diese Menge überschreitet die technische Grenze der Online-Preisberechnung. Bitte kontaktieren Sie uns.");
   }
@@ -126,12 +131,16 @@ export async function createQuote(input: QuoteInput, postcodePriceToken?: string
   } else if (postcodePriceToken) {
     throw new AppError("Für eine Gemeinschaftsbestellung bitte den Gesamtpreis mit allen Lieferadressen neu berechnen.");
   }
-  const route = await calculateRoute(input);
+  const address = input.deliveries[0].address;
+  const route = price
+    ? { states: [postcodeState(address.postcode)], labels: [`${address.street}, ${address.postcode} ${address.city}`] }
+    : await calculateRoute(input);
   if (price && (price.validUntil <= Date.now() || price.createdOn !== berlinDate())) {
     throw new AppError("Der angezeigte Preis ist abgelaufen. Bitte den aktuellen Preis erneut abrufen.");
   }
   const fixedFreightCents = price ? price.netCents - goodsPrice(input.product, price.input.tonnes, input.items) : undefined;
   const quote = priceQuote(input, route, new Date(), fixedFreightCents);
+  if (price) quote.addressValidation = "postcode";
   if (price?.items) quote.items = price.items;
   return { quote, token: signToken("quote", quote, price ? (price.validUntil - Date.now()) / 1000 : 30 * 60) };
 }
