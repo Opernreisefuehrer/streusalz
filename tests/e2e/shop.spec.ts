@@ -613,7 +613,8 @@ test("Anfrage opens a separate request page without the order details", async ({
   await expect(page.getByRole("heading", { name: "Ihr Angebot per E-Mail" })).toBeVisible();
   const email = page.locator('#offer-panel input[type="email"]');
   await expect(email).toBeVisible();
-  await expect(page.getByRole("button", { name: "PDF-Angebot anfordern" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Anfrage senden" })).toBeVisible();
+  await expect(page.locator("#offer-panel")).not.toContainText(/15.?20 Minuten|Versandtag|automatisch/i);
   await expect(page.getByRole("button", { name: /Aktuellen Preis anzeigen/ })).toHaveCount(0);
   await email.fill("angebot@example.invalid");
   await page.locator("#liefer-plz").fill("08451");
