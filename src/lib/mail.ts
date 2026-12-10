@@ -38,15 +38,7 @@ export async function drainOutbox(db: Database, limit = 6, orderId?: string) {
       }
       const preview = process.env.MAIL_MODE === "preview";
       if (preview && (process.env.VERCEL || process.env.NODE_ENV === "production")) throw new Error("Preview mail delivery is forbidden in production.");
-      if (!preview && (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASSWORD)) throw new Error("SMTP is not configured.");
-      const transport = preview
-        ? nodemailer.createTransport({ streamTransport: true, buffer: true })
-        : nodemailer.createTransport({
-          host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587),
-          secure: process.env.SMTP_PORT === "465", requireTLS: process.env.SMTP_PORT !== "465",
-          auth: { user: process.env.SMTP_USER!, pass: process.env.SMTP_PASSWORD! },
-          connectionTimeout: 8000, greetingTimeout: 8000, socketTimeout: 10000,
-        });
+      const transport = preview ? nodemailer.createTransport({ streamTransport: true, buffer: true }) : smtpTransport();
       const receipt = !mail.document_id && mail.subject.startsWith(ORDER_RECEIPT_SUBJECT_PREFIX);
       const result = await transport.sendMail({
         from: process.env.MAIL_FROM || "info@streusalz-grosshandel.de", to: mail.recipient,
@@ -84,4 +76,14 @@ export function requireCron(request: Request) {
   if (!expected || expected.length < 32 || !value) throw new AppError("Nicht autorisiert.", 401);
   const a = Buffer.from(expected), b = Buffer.from(value);
   if (a.length !== b.length || !timingSafeEqual(a, b)) throw new AppError("Nicht autorisiert.", 401);
+}
+
+export function smtpTransport() {
+  if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASSWORD) throw new Error("SMTP is not configured.");
+  return nodemailer.createTransport({
+    host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587),
+    secure: process.env.SMTP_PORT === "465", requireTLS: process.env.SMTP_PORT !== "465",
+    auth: { user: process.env.SMTP_USER!, pass: process.env.SMTP_PASSWORD! },
+    connectionTimeout: 8000, greetingTimeout: 8000, socketTimeout: 10000,
+  });
 }

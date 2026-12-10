@@ -41,7 +41,10 @@ export async function rateLimit(request: Request, purpose: string, limit: number
   const ip = process.env.VERCEL
     ? request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() || "unknown"
     : "local";
-  const key = createHash("sha256").update(`${purpose}:${ip}`).digest("hex");
+  return limitKey(`${purpose}:${ip}`, limit, seconds);
+}
+export async function limitKey(bucket: string, limit: number, seconds: number) {
+  const key = createHash("sha256").update(bucket).digest("hex");
   const db = await database();
   const [row] = await db.query<{ count: number }>(`
     INSERT INTO rate_limits(key,count,expires_at) VALUES($1,1,now()+($2 * interval '1 second'))

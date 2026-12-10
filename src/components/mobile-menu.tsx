@@ -9,6 +9,7 @@ export function MobileMenu() {
       <Link href="/#produkte" onClick={() => setOpen(false)}>Streusalz & Gebinde</Link>
       <Link href="/#gemeinschaft" onClick={() => setOpen(false)}>Gemeinsam bestellen</Link>
       <Link href="/#wissen" onClick={() => setOpen(false)}>Wissen & Service</Link>
+      <Link href="/anfrage" onClick={() => setOpen(false)}>Anfrage</Link>
       <Link href="/#faq" onClick={() => setOpen(false)}>Häufige Fragen</Link>
       <Link href="/bestellen" onClick={() => setOpen(false)}>Bestellung planen ↗</Link>
     </nav>}

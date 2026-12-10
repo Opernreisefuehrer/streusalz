@@ -162,7 +162,7 @@ test("postcode all-in price appears automatically and is preserved during addres
   await page.route("**/api/postcode-price", async route => {
     requests.push(route.request().postDataJSON());
     await route.fulfill({ json: {
-      price: { input: route.request().postDataJSON(), createdOn: "2026-11-02", validUntil: Date.now() + 1800000, netCents: 863500, vatCents: 164065, grossCents: 1027565 },
+      price: { input: route.request().postDataJSON(), createdOn: "2026-11-02", netCents: 863500, vatCents: 164065, grossCents: 1027565 },
       token: "test-postcode-price-token",
     } });
   });
@@ -250,7 +250,7 @@ test("unrouteable postcodes offer a personal quote without fake prices and recov
       await route.fulfill({ status: 422, json: { error: "Gerne prüfen wir die Lieferung persönlich und erstellen Ihnen ein individuelles Lieferangebot.", code: "manual_quote_required" } });
       return;
     }
-    await route.fulfill({ json: { price: { input, createdOn: "2026-11-02", validUntil: Date.now() + 1800000, netCents: 849558, vatCents: 161416, grossCents: 1010974 }, token: "test-price" } });
+    await route.fulfill({ json: { price: { input, createdOn: "2026-11-02", netCents: 849558, vatCents: 161416, grossCents: 1010974 }, token: "test-price" } });
   });
   await page.goto("/bestellen");
   await page.getByLabel("Liefer-PLZ", { exact: true }).fill("27498");
@@ -282,7 +282,7 @@ test("postcode all-in prices are invalidated and fetched again when quantity, pr
     const netCents = (input.product === "bigbag" ? 863500 : 886500) * input.tonnes / 24;
     const vatCents = Math.round(netCents * .19);
     await route.fulfill({ json: {
-      price: { input, createdOn: "2026-11-02", validUntil: Date.now() + 1800000, netCents, vatCents, grossCents: netCents + vatCents },
+      price: { input, createdOn: "2026-11-02", netCents, vatCents, grossCents: netCents + vatCents },
       token: "test-postcode-price-token",
     } });
   });
@@ -388,7 +388,7 @@ test("one order supports differently loaded trucks, correct product unit prices 
   await page.route("**/api/postcode-price", async route => {
     const input = route.request().postDataJSON();
     requests.push(input);
-    await route.fulfill({ json: { price: { input, createdOn: "2026-11-02", validUntil: Date.now() + 1800000, ...amounts(input) }, token: "test-mixed-postcode-price-token" } });
+    await route.fulfill({ json: { price: { input, createdOn: "2026-11-02", ...amounts(input) }, token: "test-mixed-postcode-price-token" } });
   });
   await page.route("**/api/quote", async route => {
     const input = route.request().postDataJSON();
@@ -580,4 +580,41 @@ test("legal pages explain necessary storage and show the correct privacy contact
   await page.goto("/impressum");
   await expect(page.getByRole("heading", { name: "Register" })).toBeVisible();
   await expect(page.locator("main")).toContainText("nicht im Handelsregister");
+});
+
+test("offer link restores selection without ordering and asks for email only", async ({ page }) => {
+  const orders: string[] = [];
+  await page.route("**/api/orders", route => { orders.push(route.request().method()); return route.abort(); });
+  await page.route("**/api/postcode-price", route => route.fulfill({ json: {
+    price: { input: route.request().postDataJSON(), createdOn: "2026-12-10", netCents: 439823, vatCents: 83566, grossCents: 523389 },
+    token: "test-offer-token",
+  } }));
+  await page.goto("/bestellen?plz=08451&bigbags=1");
+  await expect(page.locator("#liefer-plz")).toHaveValue("08451");
+  await expect(page.getByLabel("Menge in Tonnen")).toHaveValue("24");
+  await page.locator("#offer-toggle").click();
+  await expect(page.locator("#offer-panel form input")).toHaveCount(1);
+  await expect(page.locator("#offer-panel input[type=email]")).toBeFocused();
+  await expect(page.getByLabel("Preisübersicht")).toContainText("solange der Vorrat reicht");
+  await expect(page.locator("body")).not.toContainText("30 Minuten");
+  await expect(page.locator(".participant-block input").first()).toHaveValue("");
+  expect(orders).toEqual([]);
+});
+
+test("Anfrage opens a separate request page without the order details", async ({ page, isMobile }) => {
+  await page.route("**/api/postcode-price", route => route.fulfill({ json: {
+    price: { input: route.request().postDataJSON(), createdOn: "2026-12-10", netCents: 439823, vatCents: 83566, grossCents: 523389 },
+    token: "test-offer-token",
+  } }));
+  await page.goto("/");
+  if (isMobile) await page.locator(".mobile-menu-toggle").click();
+  await page.locator("header").getByRole("link", { name: "Anfrage", exact: true }).click();
+  await expect(page).toHaveURL(/\/anfrage$/);
+  await expect(page.getByRole("heading", { name: "Ihr Angebot per E-Mail" })).toBeVisible();
+  await page.locator("#liefer-plz").fill("08451");
+  await expect(page.getByRole("button", { name: "PDF-Angebot anfordern" })).toBeVisible();
+  await expect(page.locator("#offer-panel input")).toHaveCount(1);
+  await expect(page.getByText("Zahlungspflichtig bestellen")).toHaveCount(0);
+  await expect(page.locator(".participant-block")).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
 });

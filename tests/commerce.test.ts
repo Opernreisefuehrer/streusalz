@@ -83,7 +83,7 @@ describe("calendar", () => {
   });
 });
 describe("signed server-side quotes", () => {
-  it("rejects tampering, expired quotes, mismatched inputs and next-day checkout", () => {
+  it("rejects tampering, expired quotes, mismatched inputs but allows checkout across midnight", () => {
     vi.stubEnv("SESSION_SECRET", "test-only-secret-with-more-than-32-characters");
     vi.useFakeTimers(); vi.setSystemTime(new Date("2026-11-01T12:00:00Z"));
     const { quote, input } = fixture();
@@ -98,6 +98,6 @@ describe("signed server-side quotes", () => {
     const nearMidnight = fixture();
     const midnightToken = signToken("quote", nearMidnight.quote, 1800);
     vi.advanceTimersByTime(600000);
-    expect(() => acceptedQuote(midnightToken, nearMidnight.input)).toThrow();
+    expect(acceptedQuote(midnightToken, nearMidnight.input).createdOn).toBe("2026-11-02");
   });
 });

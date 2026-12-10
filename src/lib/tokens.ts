@@ -4,11 +4,12 @@ import { z } from "zod";
 import { signingSecret } from "./config";
 import { AppError } from "./errors";
 
-export function signToken(purpose: string, payload: unknown, lifetimeSeconds: number) {
-  const body = Buffer.from(JSON.stringify({ purpose, expires: Date.now() + lifetimeSeconds * 1000, payload })).toString("base64url");
+export function signToken(purpose: string, payload: unknown, validity: number | { revision: string }) {
+  const scope = typeof validity === "number" ? { expires: Date.now() + validity * 1000 } : validity;
+  const body = Buffer.from(JSON.stringify({ purpose, ...scope, payload })).toString("base64url");
   return `${body}.${createHmac("sha256", signingSecret()).update(body).digest("base64url")}`;
 }
-export function verifyToken<T>(token: string, purpose: string, validator: z.ZodType<T>): T {
+export function verifyToken<T>(token: string, purpose: string, validator: z.ZodType<T>, revision?: string): T {
   const [body, signature, extra] = token.split(".");
   if (!body || !signature || extra) throw new AppError("Ungültige oder abgelaufene Sitzung. Bitte erneut versuchen.", 401);
   const expected = createHmac("sha256", signingSecret()).update(body).digest();
@@ -19,7 +20,10 @@ export function verifyToken<T>(token: string, purpose: string, validator: z.ZodT
   let parsed: unknown;
   try { parsed = JSON.parse(Buffer.from(body, "base64url").toString("utf8")); }
   catch { throw new AppError("Ungültige Sitzung.", 401); }
-  const envelope = z.object({ purpose: z.literal(purpose), expires: z.number().min(Date.now()), payload: validator }).safeParse(parsed);
-  if (!envelope.success) throw new AppError("Die Sitzung oder Preisberechnung ist abgelaufen. Bitte erneut starten.", 401);
+  // During rollout, honor previously signed short-lived quotes only up to their original expiry.
+  const envelope = z.object({ purpose: z.literal(purpose), payload: validator, revision: z.string().optional(), expires: z.number().optional() }).refine(value =>
+    value.revision === undefined ? value.expires !== undefined && value.expires >= Date.now() : revision !== undefined && value.revision === revision
+  ).safeParse(parsed);
+  if (!envelope.success) throw new AppError("Die Sitzung oder Preisberechnung ist nicht mehr aktuell. Bitte erneut starten.", 401);
   return envelope.data.payload;
 }

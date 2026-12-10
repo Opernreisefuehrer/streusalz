@@ -101,9 +101,7 @@ Passwort-Hashing und Anmeldebegrenzung. Ein Passwortwechsel macht alte Sitzungen
   `businessAccepted` gilt fuer beide zugelassenen Kundengruppen.
 - Interne Warenbasis BigBags: 131,12 €/Tonne netto, ein BigBag pro Tonne.
 - Interne Warenbasis Sackware: 167,07 €/Tonne netto, 40 Säcke à 25 kg je 1-Tonnen-Palette.
-- Warenpreisaenderungen gelten fuer neue Preisabrufe. Noch gueltige signierte
-  PLZ-Preise behalten Gesamt- und Positionsbetraege bis zum urspruenglichen Ablauf;
-  gespeicherte Auftraege und ausgestellte Rechnungen werden nicht neu berechnet.
+- Angebote gelten freibleibend, solange der Vorrat reicht. Ein geänderter Tarif erfordert einen neuen Preisabruf. Angenommene Aufträge bleiben unverändert.
 - Kunden sehen Gesamtpreise inklusive Lieferung, netto plus 19 % MwSt.
   und brutto, ohne gesonderte Waren-/Frachtpositionen. Die Preisuebersicht zeigt
   immer auch den Nettopreis pro Tonne, bei Sackware zusaetzlich pro 25-kg-Sack
@@ -135,6 +133,21 @@ Passwort-Hashing und Anmeldebegrenzung. Ein Passwortwechsel macht alte Sitzungen
   Bedingung mit `paymentWithoutDiscount`, damit historische Rechnungen unveraendert
   bleiben. Die Rechnung nennt zunaechst die Frist; die Liefermail nennt das konkrete Datum.
 
+### Angebote per E-Mail
+
+Nach der Preisberechnung kann ein Kunde mit seiner E-Mail-Adresse ein PDF anfordern.
+Der POST an `/api/angebot` nimmt nur signierte Preise an und legt keine Bestellung an.
+Die Datenbank benötigt beim ersten Zugriff das Recht, die Tabelle `shop_offers` anzulegen.
+`OFFER_CONTACT_PHONE` enthält die Telefonnummer im internationalen Format und bleibt serverseitig.
+Die interne Eingangsmitteilung geht sofort separat an `ORDER_NOTIFICATION_COPY_EMAIL`. Bei Fehlern wird sie über die Warteschlange erneut versucht.
+Der mit `CRON_SECRET` geschützte GET verarbeitet Anfragen frühestens nach 15 Minuten.
+Vercel prüft alle fünf Minuten im UTC-Fenster beider Zeitzonen. Versendet wird
+montags bis samstags ab 7 und vor 17 Uhr in Europe/Berlin. Die Warteschlange löscht
+erfolgreich übergebene Nachrichten sofort und fehlgeschlagene nach sieben Tagen.
+Nach fünf fehlgeschlagenen Versuchen sind die Serverprotokolle zu prüfen.
+Der Bestelllink lädt nur die Auswahl für den Shop. Für Gemeinschaften müssen die
+Teilnehmer und Lieferadressen erneut angegeben werden.
+
 ### Bestellablauf
 
 Kundenkommunikation auf Website, in E-Mails und neuen Vertragstexten spricht
@@ -158,19 +171,17 @@ Gemeinschaftsbestellung hinzugefuegt. Der ausdrueckliche Einstieg
 Im Standardablauf liefert `/api/postcode-price` nach Eingabe von Gebinde,
 24-Tonnen-Menge und deutscher Liefer-PLZ automatisch den aktuellen Gesamtpreis
 inklusive Lieferung. Die Antwort enthaelt nur Netto, MwSt., Brutto, die
-Preisauswahl, Gueltigkeitsdaten und einen signierten `postcode-price`-Token,
+Preisauswahl, Berechnungsdatum und einen signierten `postcode-price`-Token,
 keine gesonderten Waren- oder Frachtbetraege.
 Bei mehreren Gebindearten enthaelt die Preisauswahl optional `items` mit
 `product` und `tonnes` je Gebindeart; jede Menge ist ein Vielfaches von 24.
 Die Antwort enthaelt dafuer ebenfalls `items` mit dem jeweiligen Nettopreis
 inklusive Lieferung. Diese Aufteilung wird im signierten Preis mitgebunden
 und unveraendert in die gemeinsame Rechnung und den Lieferschein uebernommen.
-Der Preis gilt 30 Minuten, laengstens bis zum Tageswechsel in Europe/Berlin,
-fuer dieselbe PLZ, Menge und Gebindeart. Strasse und Hausnummer aendern ihn nicht.
+Der Preis hat keine feste zeitliche Begrenzung. Er gilt für dieselbe PLZ, Menge und Gebindeart. Strasse und Hausnummer aendern ihn nicht.
 `/api/quote` uebernimmt bei Einzelbestellungen die vollstaendige Lieferadresse
 wie eingegeben und mit `postcodePriceToken` exakt den zuvor angezeigten Preis.
-Die PLZ wird lokal auf Vorhandensein geprueft. Die Preisbestaetigung
-verlaengert dessen Gueltigkeit nicht. Ohne vorherigen Preisabruf berechnet
+Die PLZ wird lokal auf Vorhandensein geprueft. Ohne vorherigen Preisabruf berechnet
 `/api/quote` dieselbe PLZ-basierte Preisgrundlage selbst.
 Der PLZ-Token allein erlaubt keine Bestellung; dafuer bleibt der an die
 vollstaendige Adresse gebundene `quote`-Token erforderlich.
@@ -215,8 +226,7 @@ kein abweichender, adressbasierter Preis stillschweigend eingesetzt.
    wird die eingegebene Hausadresse uebernommen; die Preisbasis ist die echte
    PLZ-Strassenroute. Nur Gemeinschaften benoetigen Adress-Geocoding und die
    `driving-hgv`-Distanzmatrix fuer alle Lieferadressen.
-2. Der signierte Gesamtpreis gilt 30 Minuten, nur am Bestelltag und für dieselbe
-   Preisauswahl. Der abschliessende Quote-Token bindet auch die Lieferadresse.
+2. Der signierte Gesamtpreis ist an Tarif und Preisauswahl gebunden. Der abschliessende Quote-Token bindet auch die Lieferadresse.
    Kundenseitig manipulierte Preise werden nicht übernommen.
 3. Auftrag, Konditionentexte, Kundenbestätigungen und Adminbenachrichtigung werden atomar gespeichert.
    Wiederholte Anfragen mit derselben Request-ID erzeugen keinen zweiten Auftrag.

@@ -112,7 +112,7 @@ describe("binding postcode prices including delivery", () => {
     expect(one.price).toMatchObject({ input: selection, netCents: 614713, vatCents: 116795, grossCents: 731508 });
     expect(two.price.netCents).toBe(48 * 16707 + 300025 * 2);
     expect(two.price.grossCents).toBe(two.price.netCents + two.price.vatCents);
-    expect(Object.keys(one.price).sort()).toEqual(["input", "createdOn", "validUntil", "netCents", "vatCents", "grossCents"].sort());
+    expect(Object.keys(one.price).sort()).toEqual(["input", "createdOn", "netCents", "vatCents", "grossCents"].sort());
     expect(acceptedPostcodePrice(one.token, selection)).toEqual(one.price);
     expect(() => acceptedQuote(one.token, quoteInput())).toThrow();
     expect(mock).toHaveBeenCalledTimes(2);
@@ -182,19 +182,21 @@ describe("binding postcode prices including delivery", () => {
     expect(() => acceptedPostcodePrice(locked.token, swapped)).toThrow();
     expect(() => acceptedQuote(body.token, { ...input, items: undefined })).toThrow();
   });
-  it("does not extend postcode price validity during the final address check and rejects next-day prices", async () => {
+  it("retains prices across midnight without a timer and rejects other tariffs", async () => {
     vi.useFakeTimers(); vi.setSystemTime(new Date("2026-11-02T12:00:00Z"));
     mockRouting();
     const initial = await createPostcodePrice(selection);
     vi.advanceTimersByTime(20 * 60 * 1000);
     const final = await createQuote(quoteInput(), initial.token);
     vi.advanceTimersByTime(10 * 60 * 1000 + 1);
-    expect(() => acceptedQuote(final.token, quoteInput())).toThrow();
-    expect(() => acceptedPostcodePrice(initial.token, selection)).toThrow();
+    expect(acceptedQuote(final.token, quoteInput()).netCents).toBe(initial.price.netCents);
+    expect(acceptedPostcodePrice(initial.token, selection)).toEqual(initial.price);
     vi.setSystemTime(new Date("2026-11-02T22:55:00Z"));
     const midnight = await createPostcodePrice(selection);
     vi.advanceTimersByTime(10 * 60 * 1000);
-    expect(() => acceptedPostcodePrice(midnight.token, selection)).toThrow();
+    expect(acceptedPostcodePrice(midnight.token, selection)).toEqual(midnight.price);
+    const another = signToken("postcode-price", midnight.price, { revision: "different" });
+    expect(() => acceptedPostcodePrice(another, selection)).toThrow();
   });
   it("preserves still-valid mixed line prices issued before a goods-price change", async () => {
     mockRouting();
