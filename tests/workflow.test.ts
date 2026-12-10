@@ -22,10 +22,30 @@ beforeEach(() => {
   vi.stubEnv("SMTP_HOST", "smtp.example.invalid"); vi.stubEnv("SMTP_USER", "test"); vi.stubEnv("SMTP_PASSWORD", "test");
   vi.stubEnv("ADMIN_EMAIL", "admin@example.invalid");
   vi.stubEnv("ORDER_NOTIFICATION_EMAIL", "");
+  vi.stubEnv("ORDER_NOTIFICATION_COPY_EMAIL", "");
   vi.stubEnv("MAIL_MODE", "smtp"); sendMail.mockReset(); sendMail.mockResolvedValue({ accepted: ["test@example.invalid"], rejected: [] });
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 describe("persistent PostgreSQL order lifecycle", () => {
+  it("sends a separate internal copy per new order while preserving and deduplicating existing recipients", async () => {
+    vi.stubEnv("ORDER_NOTIFICATION_EMAIL", "orders@example.invalid");
+    vi.stubEnv("ORDER_NOTIFICATION_COPY_EMAIL", " extra@example.invalid ");
+    const { order: input, quote } = fixture([10, 8, 6]);
+    const order = await createOrder(db, input, quote);
+    await createOrder(db, input, quote);
+    expect(await drainOutbox(db, 6, order.id)).toEqual({ sent: 6, failed: 0, pending: 0 });
+    const messages = sendMail.mock.calls.map(([message]) => message);
+    expect(messages.map(message => message.to)).toEqual([
+      ...input.participants.map(person => person.email), "admin@example.invalid", "orders@example.invalid", "extra@example.invalid",
+    ]);
+    expect(messages[5].text).toBe(messages[3].text);
+    expect(messages[5].subject).toBe(messages[3].subject);
+    for (const receipt of messages.slice(0, 3)) expect(JSON.stringify(receipt)).not.toContain("extra@example.invalid");
+    vi.stubEnv("ORDER_NOTIFICATION_COPY_EMAIL", "ORDERS@example.invalid");
+    const next = fixture();
+    const unique = await createOrder(db, next.order, next.quote);
+    expect(await drainOutbox(db, 6, unique.id)).toEqual({ sent: 3, failed: 0, pending: 0 });
+  });
   it("queues one additional order notification without changing the admin login or duplicating retries", async () => {
     vi.stubEnv("ORDER_NOTIFICATION_EMAIL", "orders@example.invalid");
     const { order: input, quote } = fixture();
