@@ -1,17 +1,17 @@
 import { z } from "zod";
-import type { LoadItem } from "./catalog";
+import { TRUCK_TONNES, type LoadItem } from "./catalog";
 
 const text = z.string().trim().min(1, "Bitte ausfüllen.").max(160);
 const mixedItemsSchema = z.array(z.object({
   product: z.enum(["bigbag", "bags"]),
-  tonnes: z.number().int().min(23).refine(value => Number.isSafeInteger(value) && value % 23 === 0, "Je Gebindeart sind volle 23-Tonnen-Ladungen erforderlich."),
+  tonnes: z.number().int().min(TRUCK_TONNES).refine(value => Number.isSafeInteger(value) && value % TRUCK_TONNES === 0, "Je Gebindeart sind volle 24-Tonnen-Ladungen erforderlich."),
 })).length(2).refine(items => new Set(items.map(item => item.product)).size === 2, "Bitte jede Gebindeart genau einmal angeben.");
 function validateLoads(items: LoadItem[] | undefined, total: number, addresses: number, context: z.RefinementCtx) {
   if (items && (addresses !== 1 || items.reduce((sum, item) => sum + item.tonnes, 0) !== total)) {
     context.addIssue({ code: "custom", message: "Die Gebindemengen müssen der Gesamtmenge entsprechen. Unterschiedliche Gebindearten sind nur bei einer Lieferadresse möglich.", path: ["items"] });
   }
-  if (addresses > 1 && total !== 23) {
-    context.addIssue({ code: "custom", message: "Eine Gemeinschaftsbestellung teilt genau eine 23-Tonnen-Ladung einer Gebindeart. Bitte die Teilmengen entsprechend angeben." });
+  if (addresses > 1 && total !== TRUCK_TONNES) {
+    context.addIssue({ code: "custom", message: "Eine Gemeinschaftsbestellung teilt genau eine 24-Tonnen-Ladung einer Gebindeart. Bitte die Teilmengen entsprechend angeben." });
   }
 }
 export const postcodeSchema = z.string().regex(/^\d{5}$/, "Bitte eine deutsche, fünfstellige Postleitzahl angeben.");
@@ -23,7 +23,7 @@ export const addressSchema = z.object({
 export const postcodePriceInputSchema = z.object({
   product: z.enum(["bigbag", "bags"]),
   postcode: postcodeSchema,
-  tonnes: z.number().int().min(23).refine(value => Number.isSafeInteger(value) && value % 23 === 0, "Die Menge muss 23, 46, 69 … Tonnen ergeben."),
+  tonnes: z.number().int().min(TRUCK_TONNES).refine(value => Number.isSafeInteger(value) && value % TRUCK_TONNES === 0, "Die Menge muss 24, 48, 72 … Tonnen ergeben."),
   items: mixedItemsSchema.optional(),
 }).superRefine((input, context) => validateLoads(input.items, input.tonnes, 1, context));
 export type PostcodePriceInput = z.infer<typeof postcodePriceInputSchema>;
@@ -43,8 +43,8 @@ export const quoteInputSchema = z.object({
   deliveries: z.array(z.object({ tonnes: z.number().int().min(1), address: addressSchema })).min(1).max(3),
 }).superRefine((input, context) => {
   const total = input.deliveries.reduce((sum, delivery) => sum + delivery.tonnes, 0);
-  if (!Number.isSafeInteger(total) || total % 23 !== 0) {
-    context.addIssue({ code: "custom", message: "Die Gesamtmenge muss volle 23-Tonnen-Ladungen ergeben: 23, 46, 69 … Tonnen.", path: ["deliveries"] });
+  if (!Number.isSafeInteger(total) || total % TRUCK_TONNES !== 0) {
+    context.addIssue({ code: "custom", message: "Die Gesamtmenge muss volle 24-Tonnen-Ladungen ergeben: 24, 48, 72 … Tonnen.", path: ["deliveries"] });
   }
   validateLoads(input.items, total, input.deliveries.length, context);
 });
