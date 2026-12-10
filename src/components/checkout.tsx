@@ -171,7 +171,7 @@ export function Checkout({ initialProduct, community, enabled, legalVersion, ini
   return <div className="container checkout-layout">
     {requestOnly ? <section className="panel inquiry-selection">
       <h2>Menge und Lieferort</h2>
-      <p>Pro Lkw liefern wir 24 Tonnen. Tragen Sie bei der nicht benötigten Gebindeart eine 0 ein.</p>
+      <p>Pro Lkw liefern wir 24 Tonnen.</p>
       <OfferRequest expanded enabled={enabled} offer={offer} pricing={requestBusy}
         validTotal={validTotal} postcodeField={postcodeField}
         priceError={priceError ? <CheckoutNotice issue={priceError} enquiryHref={enquiryHref} /> : null}
@@ -182,7 +182,7 @@ export function Checkout({ initialProduct, community, enabled, legalVersion, ini
       <p className="fine-print">Mehrere Lieferadressen? <Link className="text-link" href="/bestellen?gemeinschaft=1">Gemeinschaftsbestellung berechnen</Link></p>
     </section> : <form ref={formRef} onSubmit={submit}>
     <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-      <section className="panel"><p className="eyebrow">01 · MENGE & PREIS</p><h2>Was benötigen Sie?</h2><p>{isCommunity ? "Wählen Sie eine Gebindeart für die gemeinsame 24-Tonnen-Ladung." : "Wählen Sie je Gebindeart die Anzahl der 24-Tonnen-Ladungen. Mit 0 wählen Sie eine Gebindeart ab."}</p>{productOptions}
+      <section className="panel"><p className="eyebrow">01 · MENGE & PREIS</p><h2>Was benötigen Sie?</h2><p>{isCommunity ? "Wählen Sie eine Gebindeart für die gemeinsame 24-Tonnen-Ladung." : "Wählen Sie je Gebindeart die Anzahl der 24-Tonnen-Ladungen."}</p>{productOptions}
         {!isCommunity && <>
           <div className="field-grid">
             <label className="field">Menge in Tonnen<input aria-label="Menge in Tonnen" readOnly value={total} aria-describedby="load-quantity-help" /><span className="field-help" id="load-quantity-help">Gesamtmenge aus Ihrer Auswahl · 24 t je Lkw-Ladung</span></label>
