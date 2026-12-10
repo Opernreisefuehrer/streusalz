@@ -140,7 +140,12 @@ export async function composeOffer(id: string, requested: Date, offer: Offer, ph
   line("Für Unternehmen und öffentliche Auftraggeber. Diese Anfrage löst keine Bestellung aus.", 44, 54, 8, false, slate);
 
   const summary = rows.map(r => `${r.title} · ${r.qty} · ${r.unit} netto je t`);
-  const greeting = "vielen Dank für Ihre Anfrage. Im Anhang finden Sie Ihr Angebot als PDF.";
+  const product = offer.items.length === 1 && offer.items[0].product === "bags"
+    ? "Streusalz in 25-kg-Säcken" : offer.items.length === 1 ? "Streusalz in BigBags" : "Streusalz";
+  const greeting = `vielen Dank für Ihre Anfrage. Im Anhang finden Sie unser Angebot für ${offer.tonnes} Tonnen ${product}. Die Lieferung ist im Preis enthalten.`;
+  const deliveryNote = typeof offer.availability === "string"
+    ? `Ob wir am ${offer.availability.split("-").reverse().join(".")} liefern können, klären wir gesondert mit Ihnen.`
+    : offer.availability ? "Zur Verfügbarkeit und zum möglichen Liefertermin melden wir uns gesondert bei Ihnen." : "";
   const text = `Guten Tag,\n\n${greeting}\n\n${number}\n${title}\n${summary.join("\n")}\n
 Gesamt netto inkl. Lieferung    ${net}
 19 % MwSt.    ${tax}
@@ -149,12 +154,12 @@ Gesamt brutto inkl. Lieferung    ${gross}
 Voraussichtliche Lieferzeit · ${DELIVERY_TIME}.
 ${payment}
 ${unloading}
-${stock}
+${stock}${deliveryNote ? "\n" + deliveryNote : ""}
 
 ${next} Prüfen Sie dort bitte den aktuellen Preis.
 Online bestellen    ${link}
 
-Für Rückfragen oder Ihren Wunschtermin erreichen Sie uns unter ${phoneLabel} oder per Antwort auf diese E-Mail.
+Haben Sie Fragen? Rufen Sie uns gerne unter ${phoneLabel} an oder antworten Sie auf diese E-Mail.
 Bitte nennen Sie uns die Angebotsnummer ${number}.
 
 Freundliche Grüße
@@ -167,15 +172,15 @@ ${business.street} · ${business.postcode} ${business.city} · ${business.email}
 <tr><td style="padding:26px 6%">
 <img alt="Streusalz-Grosshandel.de" src="cid:${logoId}" width="80"><p style="font-size:12px;color:#50667c;letter-spacing:1px">${number} · ${date}</p>
 <h1 style="font-size:25px;margin:12px 0">Ihr Angebot für ${offer.tonnes} t Streusalz</h1>
-<p>Guten Tag,</p><p>${greeting}</p>
+<p>Guten Tag,</p><p>${escape(greeting)}</p>
 <div style="background:#eff7f4;padding:16px;border-radius:6px">
 <b>Lieferung an PLZ ${area}</b><br>${summary.map(escape).join("<br>")}
 <p style="font-size:19px;font-weight:bold;margin:14px 0 4px">Gesamt netto inkl. Lieferung &nbsp;${net}</p>
 <span style="font-size:13px;color:#455e61">19 % MwSt. &nbsp;${tax}<br>Gesamt brutto inkl. Lieferung &nbsp;${gross}</span></div>
 <p><b>Voraussichtliche Lieferzeit · ${DELIVERY_TIME}.</b><br>${payment}<br>${unloading}</p>
-<p>${stock}</p><p>${next} Prüfen Sie dort bitte den aktuellen Preis.</p>
+<p>${stock}</p>${deliveryNote ? `<p>${escape(deliveryNote)}</p>` : ""}<p>${next} Prüfen Sie dort bitte den aktuellen Preis.</p>
 <p style="margin:24px 0"><a href="${escape(link)}" style="display:inline-block;background:#eab85e;color:#102540;text-decoration:none;padding:13px 25px;border-radius:5px;font-weight:bold">Online bestellen</a></p>
-<p>Sie möchten den Liefertermin besprechen? Rufen Sie uns unter <a href="tel:${phone}" style="font-weight:bold;color:#163653">${phoneLabel}</a> an oder antworten Sie auf diese E-Mail. Bitte nennen Sie uns die Angebotsnummer <b>${number}</b>.</p>
+<p>Haben Sie Fragen? Rufen Sie uns gerne unter <a href="tel:${phone}" style="font-weight:bold;color:#163653">${phoneLabel}</a> an oder antworten Sie auf diese E-Mail. Bitte nennen Sie uns die Angebotsnummer <b>${number}</b>.</p>
 <p>Freundliche Grüße<br><b>${escape(business.name)}</b><br>Streusalz-Grosshandel.de</p>
 <p style="border-top:1px solid #ddd;padding-top:12px;font-size:12px;color:#526474">${escape(contact)}<br>${escape(business.email)}</p>
 </td></tr></table></td></tr></table></body></html>`;

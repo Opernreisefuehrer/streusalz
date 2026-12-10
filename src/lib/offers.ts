@@ -159,6 +159,7 @@ async function drainOffers(db: Database, internal: boolean, now: () => Date, id?
       }
       const result = await smtpTransport().sendMail(message);
       if (!result.accepted?.length || result.rejected?.length) throw new Error("SMTP rejected");
+      console.info(internal ? "Offer notice accepted by SMTP" : "Offer PDF accepted by SMTP");
     } catch {
       console.error(internal ? "Offer notice failed" : "Offer delivery failed", row.id, row.attempts);
       failed++;
