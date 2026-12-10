@@ -9,7 +9,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
   title: { default: "Streusalz Großhandel: BigBags & 25-kg-Säcke kaufen", template: "%s | Streusalz Großhandel" },
-  description: "Streusalz im Großhandel kaufen: BigBags und 25-kg-Säcke ab 23 t. Lieferung deutschlandweit auf Rechnung für Gewerbe, Winterdienste, Städte und Gemeinden.",
+  description: "Streusalz im Großhandel kaufen: BigBags und 25-kg-Säcke ab 24 t. Lieferung deutschlandweit auf Rechnung für Gewerbe, Winterdienste, Städte und Gemeinden.",
   openGraph: { locale: "de_DE", type: "website", siteName: "Streusalz Großhandel", images: [{ url: "/images/streusalz-logistik-verbund.webp", width: 1671, height: 941, alt: "Feinkörniges Streusalz im BigBag und Sackware in versetzten Lagen – illustrative Darstellung" }] },
   twitter: { card: "summary_large_image" },
   robots: isSiteIndexable() ? { index: true, follow: true } : { index: false, follow: false },

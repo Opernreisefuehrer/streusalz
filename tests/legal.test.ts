@@ -31,11 +31,12 @@ describe("consistent legal content and accurate technical notices", () => {
     expect(text).toContain("Ein gesetzliches Verbraucherwiderrufsrecht besteht für diesen Kundenkreis nicht.");
     expect(text).toContain("Bis zu drei Unternehmen oder öffentliche Auftraggeber");
     expect(text).toContain("öffentliche Auftraggeber ohne Kaufmannseigenschaft");
-    expect(text).toContain("Je Lkw-Ladung (23 t) wird eine Gebindeart gewählt");
-    expect(text).toContain("Beispiel: 23 t BigBags und 23 t 25-kg-Sackware");
-    expect(text).toContain("genau eine 23-Tonnen-Ladung einer Gebindeart teilen");
+    expect(text).toContain("Je Lkw-Ladung (24 t) wird eine Gebindeart gewählt");
+    expect(text).toContain("Beispiel: 24 t BigBags und 24 t 25-kg-Sackware");
+    expect(text).toContain("genau eine 24-Tonnen-Ladung einer Gebindeart teilen");
     expect(text).not.toContain("nicht innerhalb desselben Auftrags gemischt");
     expect(text).not.toContain("Hinzu kommen die im Bestellabschluss ausgewiesenen Lieferkosten");
+    expect(text).toContain("5 Tage bis 3 Wochen, je nach Vereinbarung");
     expect(text).not.toContain("Dej");
   });
   it("uses the privacy mailbox without falsely claiming no end-device storage", () => {

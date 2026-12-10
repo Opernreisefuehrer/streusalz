@@ -1,12 +1,14 @@
 import "server-only";
 import { z } from "zod";
 import { isDeepStrictEqual } from "node:util";
-import { PRODUCTS, TRUCK_TONNES, type LoadItem, type Product } from "./catalog";
-import { addWorkingDays, berlinDate, STATES, type State } from "./delivery-date";
+import { DELIVERY_TIME, TRUCK_TONNES, type LoadItem, type Product } from "./catalog";
+import { berlinDate, STATES, type State } from "./delivery-date";
 import { postcodePriceInputSchema, quoteInputSchema, type PostcodePriceInput, type QuoteInput } from "./validation";
 import { calculatePostcodeDistance, calculateRoute, postcodeState } from "./routing";
 import { signToken, verifyToken } from "./tokens";
 import { AppError } from "./errors";
+
+const priceCentsPerTonne: Record<Product, number> = { bigbag: 13112, bags: 16707 };
 
 const lineSchema = z.object({
   deliveryIncluded: z.literal(true).optional(),
@@ -16,7 +18,8 @@ const lineSchema = z.object({
   netCents: z.number().int().nonnegative(),
   vatCents: z.number().int().nonnegative(),
   grossCents: z.number().int().nonnegative(),
-  deliveryDate: z.string(),
+  deliveryDate: z.string().optional(),
+  deliveryTime: z.string().optional(),
   resolvedAddress: z.string(),
   state: z.enum(STATES),
 });
@@ -51,11 +54,11 @@ function roadFreightCents(metres: number, trucks: number) {
   return Math.round(metres / 1000 * 200) * trucks;
 }
 function goodsPrice(product: Product, tonnes: number, items?: LoadItem[]) {
-  return (items ?? [{ product, tonnes }]).reduce((sum, item) => sum + item.tonnes * PRODUCTS[item.product].priceCents, 0);
+  return (items ?? [{ product, tonnes }]).reduce((sum, item) => sum + item.tonnes * priceCentsPerTonne[item.product], 0);
 }
 function itemPrices(items: LoadItem[], freightCents: number) {
   const shares = proportionalShares(freightCents, items.map(item => item.tonnes));
-  return items.map((item, index) => ({ ...item, netCents: item.tonnes * PRODUCTS[item.product].priceCents + shares[index] }));
+  return items.map((item, index) => ({ ...item, netCents: item.tonnes * priceCentsPerTonne[item.product] + shares[index] }));
 }
 export async function createPostcodePrice(input: PostcodePriceInput) {
   input = postcodePriceInputSchema.parse(input);
@@ -116,7 +119,7 @@ export function priceQuote(input: QuoteInput, route: { states: State[]; labels: 
     return {
       deliveryIncluded: true as const, tonnes: delivery.tonnes, goodsCents, freightCents: freightShares[index], netCents, vatCents,
       grossCents: netCents + vatCents,
-      deliveryDate: addWorkingDays(createdOn, route.states[index]), resolvedAddress: route.labels[index], state: route.states[index],
+      deliveryTime: DELIVERY_TIME, resolvedAddress: route.labels[index], state: route.states[index],
     };
   });
   const sum = (key: "goodsCents" | "netCents" | "vatCents" | "grossCents") => lines.reduce((sum, line) => sum + line[key], 0);

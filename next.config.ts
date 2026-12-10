@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["@electric-sql/pglite", "pg", "nodemailer", "date-holidays"],
+  serverExternalPackages: ["@electric-sql/pglite", "pg", "nodemailer"],
   outputFileTracingIncludes: { "/*": ["./assets/fonts/*.ttf", "./public/images/streusalz-logo.png"] },
   async redirects() {
     return [

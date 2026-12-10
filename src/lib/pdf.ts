@@ -4,7 +4,7 @@ import fontkit from "@pdf-lib/fontkit";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { DocumentRow } from "./orders";
-import { PRODUCTS, money, displayDate } from "./catalog";
+import { PRODUCTS, money, deliveryEstimate, displayDate } from "./catalog";
 import { AppError } from "./errors";
 
 let fonts: Promise<Buffer[]> | undefined;
@@ -61,7 +61,7 @@ export async function buildPdf(document: DocumentRow) {
   y -= 30;
   write(`${document.kind === "invoice" ? "RECHNUNG" : "LIEFERSCHEIN"} ${document.number}`, 20, true, 31);
   write(`Ausstellungsdatum: ${displayDate(issueDate)} | Bestellung: ${orderNumber}`, 10);
-  write(`${document.kind === "delivery" ? "Lieferdatum" : "Voraussichtliche Lieferung (unverbindlich)"}: ${displayDate(deliveredOn || line.deliveryDate)}`, 10);
+  write(`${document.kind === "delivery" ? "Lieferdatum" : "Voraussichtliche Lieferung (unverbindlich)"}: ${deliveredOn ? displayDate(deliveredOn) : deliveryEstimate(line)}`, 10);
   y -= 22;
   for (const item of document.snapshot.items ?? [{ product, tonnes: line.tonnes }]) {
     write(`${item.tonnes} Tonnen ${PRODUCTS[item.product].name}`, 13, true, 24);
@@ -74,7 +74,7 @@ export async function buildPdf(document: DocumentRow) {
       write("Streusalz inklusive Lieferung");
       write(`Gesamt netto inkl. Lieferung: ${money(line.netCents)}`, 12, true, 25);
     } else {
-      write(`Einzelpreis netto: ${money(PRODUCTS[product].priceCents)} / Tonne`);
+      write(`Einzelpreis netto: ${money(line.goodsCents / line.tonnes)} / Tonne`);
       write(`Warenwert netto: ${money(line.goodsCents)}`);
       write(`Lieferkosten netto (mengenproportionaler Anteil): ${money(line.freightCents)}`);
       write(`Gesamt netto: ${money(line.netCents)}`, 12, true, 25);
@@ -233,7 +233,7 @@ async function drawBrandedInvoice(pdf: PDFDocument, font: PDFFont, bold: PDFFont
   const bankLines = [`Kontoinhaber: ${seller.name}`, `Bank: ${seller.bankName}`, `IBAN: ${seller.iban}`, ...(seller.bic ? [`BIC: ${seller.bic}`] : []), `Verwendungszweck: ${document.number}`];
   const bankHeight = bankLines.reduce((sum, text) => sum + wrap(text, 9, width - 28, text.startsWith("IBAN:")).length * 13.5, 0) + 22;
   const deliveryLines = [
-    `Voraussichtliche Lieferung (unverbindlich): ${displayDate(line.deliveryDate)}`,
+    `Voraussichtliche Lieferung (unverbindlich): ${deliveryEstimate(line)}`,
     `Lieferadresse: ${participant.company}, ${participant.address.street}, ${participant.address.postcode} ${participant.address.city}`,
   ];
   const closingHeight = deliveryLines.reduce((sum, text) => sum + wrap(text, 8, width).length * 12, 0) + 15;

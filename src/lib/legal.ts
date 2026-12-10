@@ -1,4 +1,5 @@
 import "server-only";
+import { DELIVERY_TIME } from "./catalog";
 import { createHash } from "node:crypto";
 import { seller, privacySettings, legalConfigurationComplete } from "./config";
 
@@ -23,7 +24,7 @@ export function termsDocument(): LegalDocument {
   if (process.env.TERMS_TEXT) return { title: "Allgemeine Geschäftsbedingungen", date: date(), sections: [section("bedingungen", "Vertragsbedingungen", process.env.TERMS_TEXT)] };
   return {
     title: "Allgemeine Geschäftsbedingungen",
-    date: date(),
+    date: date() < "2026-12-10" ? "2026-12-10" : date(),
     sections: [
       section("geltung", "1. Anbieter und Geltungsbereich",
         `Diese Allgemeinen Geschäftsbedingungen gelten für Bestellungen bei Streusalz Großhandel, Inhaber ${company.name}, ${company.street}, ${company.postcode} ${company.city}, Deutschland. Kontakt: ${company.email}.`,
@@ -31,7 +32,7 @@ export function termsDocument(): LegalDocument {
         "Abweichende Geschäftsbedingungen des Kunden gelten nur, wenn wir ihrer Geltung ausdrücklich zugestimmt haben. Individuelle Vereinbarungen haben Vorrang."),
       section("produkte", "2. Produkte, Gebinde und Beschaffenheit",
         "Wir bieten Streusalz im 1-Tonnen-BigBag sowie Sackware an. Eine Palette Sackware enthält 40 Säcke à 25 kg, insgesamt 1.000 kg. Der aktuelle Gesamtpreis inklusive Lieferung wird für die gewählte Gebindeart und Menge im Bestellformular ermittelt.",
-        "Je Lkw-Ladung (23 t) wird eine Gebindeart gewählt. Eine Bestellung an eine Lieferadresse kann mehrere Ladungen mit unterschiedlichen Gebindearten enthalten. Beispiel: 23 t BigBags und 23 t 25-kg-Sackware ergeben 46 t in einer Bestellung mit zwei Lkw und einer gemeinsamen Rechnung. Die Menge je Gebindeart muss ein ganzzahliges Vielfaches von 23 Tonnen sein.",
+        "Je Lkw-Ladung (24 t) wird eine Gebindeart gewählt. Eine Bestellung an eine Lieferadresse kann mehrere Ladungen mit unterschiedlichen Gebindearten enthalten. Beispiel: 24 t BigBags und 24 t 25-kg-Sackware ergeben 48 t in einer Bestellung mit zwei Lkw und einer gemeinsamen Rechnung. Die Menge je Gebindeart muss ein ganzzahliges Vielfaches von 24 Tonnen sein.",
         "Für die vereinbarte Beschaffenheit sind die Produktbeschreibung und die Angaben in unserer Auftragsannahme maßgeblich. Als historisch gekennzeichnete Spezifikationen werden vor der Annahme von uns geprüft. Illustrationen und KI-generierte Bilder dienen der Veranschaulichung und sind keine Zusicherung bestimmter Verpackungsdetails oder eine Qualitätsgarantie."),
       section("vertrag", "3. Bestellung und Vertragsschluss",
         "Die Produktdarstellung und die Preisberechnung sind noch kein verbindliches Verkaufsangebot. Der angezeigte aktuelle PLZ-Preis ist während seiner Gültigkeit die verbindliche Preisgrundlage Ihrer Bestellung. Sie können Eingaben im Bestellformular vor dem Absenden korrigieren. Mit dem Button „Zahlungspflichtig bestellen“ geben Sie ein verbindliches Angebot zum Abschluss des jeweils angezeigten Kaufvertrags ab.",
@@ -40,7 +41,7 @@ export function termsDocument(): LegalDocument {
         "Sollten wir den Auftrag nicht oder nur zu geänderten Bedingungen annehmen können, informieren wir Sie. Änderungen von Menge, Preis, Fracht oder vereinbarter Leistung bedürfen Ihrer Zustimmung; sie werden nicht stillschweigend übernommen. Die gesetzlichen Regeln zu Angebot und Annahme bleiben unberührt.",
         "Vertragssprache ist Deutsch. Wir speichern die auftragsbezogenen Daten und die bei Bestellung geltenden Bedingungen. Die AGB erhalten Sie mit der Eingangsbestätigung und erneut mit der Auftragsannahme auf einem dauerhaften Datenträger per E-Mail."),
       section("gemeinschaft", "4. Gemeinschaftsbestellungen und Vertretung",
-        "Bis zu drei Unternehmen oder öffentliche Auftraggeber können genau eine 23-Tonnen-Ladung einer Gebindeart teilen. Der Kunde gibt die Teilmenge je Teilnehmer in vollen Tonnen an; zusammen müssen die Teilmengen genau 23 Tonnen ergeben. Alle angegebenen Lieferadressen müssen untereinander in beiden Fahrtrichtungen höchstens 20 Straßenkilometer auseinanderliegen. Lieferungen sind nur innerhalb Deutschlands möglich.",
+        "Bis zu drei Unternehmen oder öffentliche Auftraggeber können genau eine 24-Tonnen-Ladung einer Gebindeart teilen. Der Kunde gibt die Teilmenge je Teilnehmer in vollen Tonnen an; zusammen müssen die Teilmengen genau 24 Tonnen ergeben. Alle angegebenen Lieferadressen müssen untereinander in beiden Fahrtrichtungen höchstens 20 Straßenkilometer auseinanderliegen. Lieferungen sind nur innerhalb Deutschlands möglich.",
         "Der Besteller muss zur Abgabe der jeweiligen Angebote und zur Übermittlung der Angaben für alle angegebenen Auftraggeber berechtigt sein. Er bestätigt, dass Mengen, Lieferanschriften und die Teilnahme mit den vertretenen Auftraggebern abgestimmt sind. Jeder Teilnehmer wird mit eigenem Namen, Kontakt, Lieferanschrift und Rechnungsanschrift angegeben.",
         "Jeder teilnehmende Auftraggeber erhält eine eigene Auftragsannahme und Teilrechnung über seinen Gesamtpreis inklusive Lieferung. Er schuldet nur seinen eigenen Teilbetrag, nicht automatisch die Beträge anderer Teilnehmer. Durch die Gemeinschaftsbestellung wird keine gesamtschuldnerische Zahlungspflicht vereinbart.",
         "Die gemeinsame Kalkulation setzt die angegebenen Teilnehmer, Mengen und Lieferadressen voraus. Änderungswünsche nach Bestellabgabe werden individuell abgestimmt. Eine daraus folgende neue Gesamtmenge oder Frachtverteilung wird nur mit entsprechender Vereinbarung Vertragsbestandteil."),
@@ -55,8 +56,8 @@ export function termsDocument(): LegalDocument {
         "Bitte überweisen Sie auf die in Ihrer Rechnung genannte Bankverbindung und geben Sie die Rechnungsnummer als Verwendungszweck an. Verzugsfolgen richten sich nach den gesetzlichen Vorschriften. Gesetzliche Einreden und sonstige Zahlungsrechte bleiben unberührt.",
         "Mit Ihrer Bestellung stimmen Sie dem Versand von Rechnungen und Lieferscheinen per E-Mail als PDF zu, soweit diese Rechnungsform gesetzlich zulässig ist. Gesetzliche Pflichten und Rechte hinsichtlich strukturierter E-Rechnungen werden durch diese Zustimmung nicht eingeschränkt."),
       section("lieferung", "7. Liefergebiet und Liefertermine",
-        "Wir liefern innerhalb Deutschlands. Der bei Bestellung genannte voraussichtliche Liefertermin wird als Bestelltag plus fünf Werktage berechnet. Als Werktage zählen hier Montag bis Freitag ohne gesetzliche Feiertage des Bundeslandes der Lieferadresse. Lokale Sonderfeiertage prüfen wir bei der Auftragsfreigabe manuell.",
-        "Der so angezeigte Termin ist eine Prognose, keine garantierte Fixfrist. Ein verbindlicher Liefertermin bedarf einer ausdrücklichen Vereinbarung. Erkennbare Änderungen teilen wir Ihnen mit und stimmen die Anlieferung mit Ihnen ab. Ihre gesetzlichen Rechte bei Lieferverzögerungen bleiben unberührt.",
+        `Wir liefern innerhalb Deutschlands. Die Lieferzeit beträgt ${DELIVERY_TIME}.`,
+        "Die angegebene Lieferzeit ist eine Prognose. Ein verbindlicher Liefertermin bedarf einer ausdrücklichen Vereinbarung. Erkennbare Änderungen teilen wir Ihnen mit und stimmen die Anlieferung mit Ihnen ab. Ihre gesetzlichen Rechte bei Lieferverzögerungen bleiben unberührt.",
         "Bei mehreren Lieferadressen kann das tatsächliche Lieferdatum je Teilnehmer unterschiedlich sein. Zahlungsfristen werden deshalb je Teilnehmer anhand seiner tatsächlichen Lieferung bestimmt."),
       section("entladung", "8. Zufahrt, Ansprechpartner und Entladung",
         "Der Kunde stellt eine sichere, für schwere Lkw geeignete und rechtlich zulässige Zufahrt sowie eine geeignete Anlieferstelle bereit. Beschränkungen wie Gewichtslimits, enge Zufahrten, fehlende Durchfahrtshöhen oder feste Zeitfenster sind vor Auftragsannahme mitzuteilen.",
