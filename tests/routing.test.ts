@@ -40,6 +40,7 @@ describe("server-only road route", () => {
       expect(url).toBe("https://api.heigit.org/openrouteservice/v2/directions/driving-hgv/json");
       const body = JSON.parse(String(options?.body));
       expect(body).toMatchObject({ preference: "recommended", units: "m", geometry: false, radiuses: [350, 5000] });
+      expect(body.coordinates[0]).toEqual([16.300278, 54.126111]);
       if (postcode === "36381") expect(body.coordinates[1]).toEqual([9.5829, 50.3655]);
       if (postcode === "65428") expect(body.coordinates[1]).toEqual([8.4225, 49.9896]);
       return Response.json({ routes: [{ summary: { distance: 1471234 } }] });
@@ -64,18 +65,18 @@ describe("server-only road route", () => {
       }
       if (url.includes("/matrix/")) return new Response("Unavailable", { status: 503 });
       const { coordinates: [[from], [to]] } = JSON.parse(String(options?.body));
-      const distance = from === 23.8787 ? (to === 8.2 ? 1500000 : 1510000) : from === 8.2 ? 19000 : reverseDistance;
+      const distance = from === 16.300278 ? (to === 8.2 ? 1500000 : 1510000) : from === 8.2 ? 19000 : reverseDistance;
       return Response.json({ routes: [{ summary: { distance } }] });
     });
     vi.stubGlobal("fetch", fetchMock);
-    const input = fixture([12, 11]).input;
+    const input = fixture([12, 12]).input;
     input.deliveries[1].address.street = "Second 1";
     await expect(calculateRoute(input)).rejects.toThrow("20 Straßenkilometer");
     reverseDistance = 20000;
     await expect(calculateRoute(input)).resolves.toMatchObject({ metres: 1519000 });
     const directionsCalls = fetchMock.mock.calls.filter(([url]) => url.includes("/directions/"));
     expect(directionsCalls).toHaveLength(8);
-    expect(directionsCalls.every(([, options]) => JSON.parse(String(options?.body)).coordinates[1][0] !== 23.8787)).toBe(true);
+    expect(directionsCalls.every(([, options]) => JSON.parse(String(options?.body)).coordinates[1][0] !== 16.300278)).toBe(true);
     expect(directionsCalls.every(([, options]) => !("radiuses" in JSON.parse(String(options?.body))))).toBe(true);
   });
   it("never substitutes a fabricated distance when both services fail or directions are malformed", async () => {
@@ -108,7 +109,7 @@ describe("server-only road route", () => {
   });
   it("selects the shortest open route across three stops, without a return journey", async () => {
     const mock = mockedRouting([[0, 1500000, 1504000, 1508000], [1500000, 0, 8000, 16000], [1504000, 8000, 0, 8000], [1508000, 16000, 8000, 0]]);
-    const route = await calculateRoute(fixture([10, 8, 5]).input);
+    const route = await calculateRoute(fixture([10, 8, 6]).input);
     expect(route.metres).toBe(1516000);
     expect(route.states).toEqual(["RP", "RP", "RP"]);
     expect(mock).toHaveBeenCalledTimes(4);
@@ -117,9 +118,9 @@ describe("server-only road route", () => {
   });
   it("checks the road-distance limit between every pair in both directions", async () => {
     mockedRouting([[0, 1500000, 1510000], [1500000, 0, 19000], [1510000, 20001, 0]]);
-    await expect(calculateRoute(fixture([12, 11]).input)).rejects.toThrow("20 Straßenkilometer");
+    await expect(calculateRoute(fixture([12, 12]).input)).rejects.toThrow("20 Straßenkilometer");
     mockedRouting([[0, 1500000, 1510000], [1500000, 0, 20000], [1510000, 20000, 0]]);
-    await expect(calculateRoute(fixture([12, 11]).input)).resolves.toMatchObject({ metres: 1520000 });
+    await expect(calculateRoute(fixture([12, 12]).input)).resolves.toMatchObject({ metres: 1520000 });
   });
   it("fails explicitly for unreachable routes, ambiguous addresses and unavailable configuration", async () => {
     mockedRouting([[0, null], [null, 0]]);

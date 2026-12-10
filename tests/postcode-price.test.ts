@@ -37,10 +37,10 @@ function mockRouting(distances: (number | null)[][] = [[0, 1500125], [9000000, 0
   vi.stubGlobal("fetch", mock);
   return mock;
 }
-const selection = { product: "bigbag", postcode: "65719", tonnes: 23 } as const;
+const selection = { product: "bigbag", postcode: "65719", tonnes: 24 } as const;
 function quoteInput() {
   const input = fixture().input;
-  return { ...input, deliveries: [{ tonnes: 23, address: { street: "Teststraße 1", postcode: "65719", city: "Hofheim" } }] };
+  return { ...input, deliveries: [{ tonnes: 24, address: { street: "Teststraße 1", postcode: "65719", city: "Hofheim" } }] };
 }
 describe("binding postcode prices including delivery", () => {
   it.each(["27498", "27499"])("returns an explicit personal-offer result for an unrouteable postcode %s, never a fake price or an outage", async postcode => {
@@ -71,16 +71,16 @@ describe("binding postcode prices including delivery", () => {
     }
   });
   it.each([
-    { product: "bigbag" as const, tonnes: 23 },
-    { product: "bags" as const, tonnes: 23 },
-    { product: "bigbag" as const, tonnes: 46 },
-    { product: "bigbag" as const, tonnes: 46, items: [{ product: "bigbag" as const, tonnes: 23 }, { product: "bags" as const, tonnes: 23 }] },
+    { product: "bigbag" as const, tonnes: 24 },
+    { product: "bags" as const, tonnes: 24 },
+    { product: "bigbag" as const, tonnes: 48 },
+    { product: "bigbag" as const, tonnes: 48, items: [{ product: "bigbag" as const, tonnes: 24 }, { product: "bags" as const, tonnes: 24 }] },
   ])("calculates and signs prices for every bundled postcode with simulated routes: %j", async configuration => {
     const mock = mockRouting();
     const entries = Object.entries(germanPostcodes.postcodes);
     const expectedNet = (configuration.items ?? [{ product: configuration.product, tonnes: configuration.tonnes }])
-      .reduce((sum, item) => sum + item.tonnes * (item.product === "bigbag" ? 15300 : 16900), 0)
-      + 300025 * (configuration.tonnes / 23);
+      .reduce((sum, item) => sum + item.tonnes * (item.product === "bigbag" ? 13112 : 16707), 0)
+      + 300025 * (configuration.tonnes / 24);
     for (const [postcode, coordinates] of entries) {
       const input = { ...configuration, postcode };
       const result = await createPostcodePrice(input);
@@ -96,21 +96,21 @@ describe("binding postcode prices including delivery", () => {
     }
     expect(mock).toHaveBeenCalledTimes(entries.length);
   });
-  it("accepts only German postcode format and full 23-tonne truckloads", () => {
+  it("accepts only German postcode format and full 24-tonne truckloads", () => {
     expect(postcodePriceInputSchema.safeParse({ ...selection, postcode: "01067" }).success).toBe(true);
     for (const postcode of ["1234", "123456", "ABCDE", " 65719"]) {
       expect(postcodePriceInputSchema.safeParse({ ...selection, postcode }).success).toBe(false);
     }
-    for (const tonnes of [0, 1, 22, 24, 23.5, Number.MAX_SAFE_INTEGER]) {
+    for (const tonnes of [0, 1, 23, 25, 24.5, Number.MAX_SAFE_INTEGER]) {
       expect(postcodePriceInputSchema.safeParse({ ...selection, tonnes }).success).toBe(false);
     }
   });
   it("combines goods and one-way freight per truck without returning separate customer price components", async () => {
     const mock = mockRouting();
     const one = await createPostcodePrice(selection);
-    const two = await createPostcodePrice({ ...selection, product: "bags", tonnes: 46 });
-    expect(one.price).toMatchObject({ input: selection, netCents: 651925, vatCents: 123866, grossCents: 775791 });
-    expect(two.price.netCents).toBe(46 * 16900 + 300025 * 2);
+    const two = await createPostcodePrice({ ...selection, product: "bags", tonnes: 48 });
+    expect(one.price).toMatchObject({ input: selection, netCents: 614713, vatCents: 116795, grossCents: 731508 });
+    expect(two.price.netCents).toBe(48 * 16707 + 300025 * 2);
     expect(two.price.grossCents).toBe(two.price.netCents + two.price.vatCents);
     expect(Object.keys(one.price).sort()).toEqual(["input", "createdOn", "validUntil", "netCents", "vatCents", "grossCents"].sort());
     expect(acceptedPostcodePrice(one.token, selection)).toEqual(one.price);
@@ -149,24 +149,24 @@ describe("binding postcode prices including delivery", () => {
   it("rejects tampering and mismatched postcode, product, quantity or community mode", async () => {
     mockRouting();
     const initial = await createPostcodePrice(selection);
-    for (const changed of [{ ...selection, postcode: "55118" }, { ...selection, tonnes: 46 }, { ...selection, product: "bags" as const }]) {
+    for (const changed of [{ ...selection, postcode: "55118" }, { ...selection, tonnes: 48 }, { ...selection, product: "bags" as const }]) {
       expect(() => acceptedPostcodePrice(initial.token, changed)).toThrow();
     }
     expect(() => acceptedPostcodePrice(`${initial.token.slice(0, -8)}xxxxxxxx`, selection)).toThrow();
     const changed = quoteInput();
     changed.deliveries[0].address.postcode = "55118";
     await expect(createQuote(changed, initial.token)).rejects.toThrow("PLZ");
-    await expect(createQuote(fixture([10, 8, 5]).input, initial.token)).rejects.toThrow("Gemeinschaftsbestellung");
+    await expect(createQuote(fixture([10, 8, 6]).input, initial.token)).rejects.toThrow("Gemeinschaftsbestellung");
   });
   it("locks mixed full-truck item prices and their sum through the final quote API", async () => {
     mockRouting();
-    const items = [{ product: "bigbag" as const, tonnes: 23 }, { product: "bags" as const, tonnes: 23 }];
-    const selected = { ...selection, tonnes: 46, items };
+    const items = [{ product: "bigbag" as const, tonnes: 24 }, { product: "bags" as const, tonnes: 24 }];
+    const selected = { ...selection, tonnes: 48, items };
     const initial = await createPostcodePrice(selected);
-    expect(initial.price.netCents).toBe(1340650);
-    expect(initial.price.items).toEqual([{ ...items[0], netCents: 651925 }, { ...items[1], netCents: 688725 }]);
+    expect(initial.price.netCents).toBe(1315706);
+    expect(initial.price.items).toEqual([{ ...items[0], netCents: 614713 }, { ...items[1], netCents: 700993 }]);
     mockRouting([[0, 3000000], [3000000, 0]]);
-    const input = { ...quoteInput(), items, deliveries: [{ ...quoteInput().deliveries[0], tonnes: 46 }] };
+    const input = { ...quoteInput(), items, deliveries: [{ ...quoteInput().deliveries[0], tonnes: 48 }] };
     const response = await quotePOST(new Request("https://www.streusalz-grosshandel.de/api/quote", {
       method: "POST", headers: { origin: "https://www.streusalz-grosshandel.de", "Content-Type": "application/json" },
       body: JSON.stringify({ ...input, postcodePriceToken: initial.token }),
@@ -176,9 +176,9 @@ describe("binding postcode prices including delivery", () => {
     expect(body.quote.netCents).toBe(initial.price.netCents);
     expect(body.quote.items).toEqual(initial.price.items);
     expect(acceptedQuote(body.token, input).lines).toHaveLength(1);
-    const larger = { ...selected, tonnes: 69, items: [{ product: "bigbag" as const, tonnes: 46 }, { product: "bags" as const, tonnes: 23 }] };
+    const larger = { ...selected, tonnes: 72, items: [{ product: "bigbag" as const, tonnes: 48 }, { product: "bags" as const, tonnes: 24 }] };
     const locked = await createPostcodePrice(larger);
-    const swapped = { ...larger, items: [{ product: "bigbag" as const, tonnes: 23 }, { product: "bags" as const, tonnes: 46 }] };
+    const swapped = { ...larger, items: [{ product: "bigbag" as const, tonnes: 24 }, { product: "bags" as const, tonnes: 48 }] };
     expect(() => acceptedPostcodePrice(locked.token, swapped)).toThrow();
     expect(() => acceptedQuote(body.token, { ...input, items: undefined })).toThrow();
   });
@@ -198,21 +198,21 @@ describe("binding postcode prices including delivery", () => {
   });
   it("preserves still-valid mixed line prices issued before a goods-price change", async () => {
     mockRouting();
-    const items = [{ product: "bigbag" as const, tonnes: 23 }, { product: "bags" as const, tonnes: 23 }];
-    const initial = await createPostcodePrice({ ...selection, tonnes: 46, items });
+    const items = [{ product: "bigbag" as const, tonnes: 24 }, { product: "bags" as const, tonnes: 24 }];
+    const initial = await createPostcodePrice({ ...selection, tonnes: 48, items });
     const previousPrice = {
       ...initial.price, netCents: 1750050, vatCents: 332510, grossCents: 2082560,
       items: [{ ...items[0], netCents: 863525 }, { ...items[1], netCents: 886525 }],
     };
     const token = signToken("postcode-price", previousPrice, 1800);
-    const input = { ...quoteInput(), items, deliveries: [{ ...quoteInput().deliveries[0], tonnes: 46 }] };
+    const input = { ...quoteInput(), items, deliveries: [{ ...quoteInput().deliveries[0], tonnes: 48 }] };
     const final = await createQuote(input, token);
     expect(final.quote.netCents).toBe(previousPrice.netCents);
     expect(final.quote.vatCents).toBe(previousPrice.vatCents);
     expect(final.quote.grossCents).toBe(previousPrice.grossCents);
     expect(final.quote.items).toEqual(previousPrice.items);
     expect(acceptedQuote(final.token, input).items).toEqual(previousPrice.items);
-    expect(initial.price.netCents).toBe(1340650);
+    expect(initial.price.netCents).toBe(1315706);
   });
   it.each(["Heinrichstr. 15", "Heinrichstraße 15", "HEINRICHSTRASSE 15"])("accepts the customer's address %s with a valid postcode price without querying the geocoder or exact-address routes", async street => {
     mockRouting();
@@ -220,7 +220,7 @@ describe("binding postcode prices including delivery", () => {
     const initial = await createPostcodePrice(selected);
     const mock = vi.fn(async () => { throw new Error("Address services must not be called for a single recipient."); });
     vi.stubGlobal("fetch", mock);
-    const input = { ...quoteInput(), deliveries: [{ tonnes: 23, address: { street, postcode: "65428", city: "Rüsselsheim" } }] };
+    const input = { ...quoteInput(), deliveries: [{ tonnes: 24, address: { street, postcode: "65428", city: "Rüsselsheim" } }] };
     const result = await createQuote(input, initial.token);
     expect(result.quote.lines[0]).toMatchObject({ state: "HE", resolvedAddress: `${street}, 65428 Rüsselsheim` });
     expect(acceptedQuote(result.token, input).addressValidation).toBe("postcode");
@@ -245,7 +245,7 @@ describe("binding postcode prices including delivery", () => {
   });
   it("keeps the automatic address check for communities even when a postcode price was previously available", async () => {
     const mock = mockRouting();
-    const input = fixture([12, 11]).input;
+    const input = fixture([12, 12]).input;
     await expect(createQuote(input)).rejects.toThrow("eindeutig");
     expect(mock).toHaveBeenCalled();
   });
@@ -274,7 +274,7 @@ describe("binding postcode prices including delivery", () => {
     mockRouting([[0]]);
     await expect(calculatePostcodeDistance("65719")).rejects.toThrow("ungültige Antwort");
     mockRouting();
-    const tonnes = Number.MAX_SAFE_INTEGER - Number.MAX_SAFE_INTEGER % 23;
+    const tonnes = Number.MAX_SAFE_INTEGER - Number.MAX_SAFE_INTEGER % 24;
     await expect(createPostcodePrice({ ...selection, tonnes })).rejects.toThrow("technische Grenze");
     vi.stubEnv("ORS_API_KEY", "");
     await expect(calculatePostcodeDistance("65719")).rejects.toThrow("nicht eingerichtet");
@@ -295,7 +295,7 @@ describe("binding postcode prices including delivery", () => {
     }));
     expect(response.status).toBe(200);
     const body = await response.json();
-    expect(acceptedPostcodePrice(body.token, input).netCents).toBe(651925);
+    expect(acceptedPostcodePrice(body.token, input).netCents).toBe(614713);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
   it("serves only signed all-in prices through the same-origin, rate-limited, no-store endpoint", async () => {
@@ -309,8 +309,8 @@ describe("binding postcode prices including delivery", () => {
     expect(response.headers.get("Cache-Control")).toBe("no-store");
     const body = await response.json();
     expect(Object.keys(body).sort()).toEqual(["price", "token"]);
-    expect(body.price).toMatchObject({ netCents: 651925, input: selection });
-    expect(acceptedPostcodePrice(body.token, selection).netCents).toBe(651925);
+    expect(body.price).toMatchObject({ netCents: 614713, input: selection });
+    expect(acceptedPostcodePrice(body.token, selection).netCents).toBe(614713);
     expect(rateLimit).toHaveBeenCalledWith(request, "postcode-price", 30);
     const rejected = await POST(new Request(request.url, {
       method: "POST", headers: { origin: "https://unrelated.example" }, body: JSON.stringify(selection),

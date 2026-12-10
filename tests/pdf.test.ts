@@ -35,7 +35,7 @@ describe("branded invoice layout", () => {
       "Winterdienst 1 GmbH", "Bürostraße 1", "Gesamt netto inkl. Lieferung:", "Umsatzsteuer 19 %:", "Rechnungsbetrag brutto:",
       money(document.snapshot.line.netCents), money(document.snapshot.line.vatCents), money(document.snapshot.line.grossCents),
       "Zahlungsziel: 14 Tage nach tatsächlicher Lieferung.", "Zahlbar ohne Abzug. Kein Skonto.", "IBAN: DE00 0000 0000 0000 0000 00",
-      "Verwendungszweck: R-2026-123456", "Steuerangabe des Rechnungsstellers: DE123456789", "Voraussichtliche Lieferung", "Lieferadresse:"]) {
+      "Verwendungszweck: R-2026-123456", "Steuerangabe des Rechnungsstellers: DE123456789", "Voraussichtliche Lieferung", "5 Tage bis 3 Wochen, je nach Vereinbarung", "Lieferadresse:"]) {
       expect(text).toContain(value);
     }
     expect(text).not.toMatch(/Lieferant|Lieferkosten|Warenwert/);
@@ -67,8 +67,8 @@ describe("branded invoice layout", () => {
   });
   it("keeps a normal mixed-load invoice on one page with both inclusive position amounts", async () => {
     const document = invoice();
-    const base = fixture([46]);
-    const quote = priceQuote({ ...base.input, items: [{ product: "bigbag", tonnes: 23 }, { product: "bags", tonnes: 23 }] }, { metres: 1500123, states: ["RP"], labels: ["Mainz"] });
+    const base = fixture([48]);
+    const quote = priceQuote({ ...base.input, items: [{ product: "bigbag", tonnes: 24 }, { product: "bags", tonnes: 24 }] }, { metres: 1500123, states: ["RP"], labels: ["Mainz"] });
     document.snapshot.line = quote.lines[0];
     document.snapshot.items = quote.items;
     document.snapshot.participant = base.order.participants[0];
@@ -76,9 +76,9 @@ describe("branded invoice layout", () => {
     const buffer = await buildPdf(document);
     const text = draw.mock.calls.map(([value]) => value).join("\n");
     expect((await PDFDocument.load(buffer)).getPageCount()).toBe(1);
-    expect(text).toContain("23 Tonnen Streusalz im BigBag");
-    expect(text).toContain("23 Tonnen Streusalz in 25-kg-Säcken");
-    expect(text).toContain("920 Säcke");
+    expect(text).toContain("24 Tonnen Streusalz im BigBag");
+    expect(text).toContain("24 Tonnen Streusalz in 25-kg-Säcken");
+    expect(text).toContain("960 Säcke");
     for (const item of quote.items!) expect(text).toContain(money(item.netCents));
     expect(text).toContain(money(quote.grossCents));
     expect(text).toContain("Verwendungszweck: R-2026-123456");
@@ -86,15 +86,18 @@ describe("branded invoice layout", () => {
   it("leaves stored invoices without a design version on their original renderer", async () => {
     const document = invoice();
     delete document.snapshot.invoiceDesign;
+    delete document.snapshot.line.deliveryTime;
+    document.snapshot.line.deliveryDate = "2026-11-09";
     const image = vi.spyOn(PDFPage.prototype, "drawImage");
     const text = vi.spyOn(PDFPage.prototype, "drawText");
     await buildPdf(document);
     expect(image).not.toHaveBeenCalled();
+    expect(text.mock.calls.map(([value]) => value).join("\n")).toContain("9.11.2026");
     expect(text.mock.calls.map(([value]) => value).join("\n")).toContain("STREUSALZ GROSSHANDEL");
   });
   it("rejects inconsistent position amounts and unsupported customer characters explicitly", async () => {
     const document = invoice();
-    document.snapshot.items = [{ product: "bigbag", tonnes: 23, netCents: 1 }];
+    document.snapshot.items = [{ product: "bigbag", tonnes: 24, netCents: 1 }];
     await expect(buildPdf(document)).rejects.toThrow("Rechnungspositionen");
     delete document.snapshot.items;
     document.snapshot.participant.company = "Unsupported \u{1F9C2}";

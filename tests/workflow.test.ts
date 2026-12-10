@@ -46,7 +46,7 @@ describe("persistent PostgreSQL order lifecycle", () => {
     await expect(createOrder(db, invalid.order, invalid.quote)).rejects.toThrow("ungültig konfiguriert");
   });
   it("runs order → thanks emails → supplier confirmation → three invoice PDFs → delivery notes and correct due dates", async () => {
-    const { order: input, quote } = fixture([10, 8, 5]);
+    const { order: input, quote } = fixture([10, 8, 6]);
     const order = await createOrder(db, input, quote);
     expect(order.status).toBe("ordered");
     expect(order.snapshot.termsText).toBe(legalTexts().terms);
@@ -152,30 +152,30 @@ describe("persistent PostgreSQL order lifecycle", () => {
     await expect(createOrder(db, { ...input, participants: [{ ...input.participants[0], company: "Changed" }] }, quote)).rejects.toThrow("anderen Daten");
   });
   it("persists two differently loaded trucks in one order and one invoice, with both products on delivery documents", async () => {
-    const base = fixture([46]);
-    const items = [{ product: "bigbag" as const, tonnes: 23 }, { product: "bags" as const, tonnes: 23 }];
+    const base = fixture([48]);
+    const items = [{ product: "bigbag" as const, tonnes: 24 }, { product: "bags" as const, tonnes: 24 }];
     const quote = priceQuote({ ...base.input, items }, { metres: 1500125, states: ["RP"], labels: ["Mainz"] });
     const input = { ...base.order, items };
     const order = await createOrder(db, input, quote);
     expect(order.snapshot.items).toEqual(items);
     expect((await createOrder(db, input, quote)).id).toBe(order.id);
-    await expect(createOrder(db, { ...input, items: [{ ...items[0], tonnes: 46 }, items[1]] }, quote)).rejects.toThrow("anderen Daten");
+    await expect(createOrder(db, { ...input, items: [{ ...items[0], tonnes: 48 }, items[1]] }, quote)).rejects.toThrow("anderen Daten");
     expect(await drainOutbox(db, 2, order.id)).toEqual({ sent: 2, failed: 0, pending: 0 });
-    expect(sendMail.mock.calls[0][0].text).toContain("23 Tonnen Streusalz im BigBag");
-    expect(sendMail.mock.calls[0][0].text).toContain("23 Tonnen Streusalz in 25-kg-Säcken");
+    expect(sendMail.mock.calls[0][0].text).toContain("24 Tonnen Streusalz im BigBag");
+    expect(sendMail.mock.calls[0][0].text).toContain("24 Tonnen Streusalz in 25-kg-Säcken");
     await confirmSupplier(db, order.id, "mixed-load-confirmed", "admin");
     await releaseInvoices(db, order.id, "admin");
     const invoices = await db.query<DocumentRow>("SELECT * FROM documents WHERE order_id=$1 AND kind='invoice'", [order.id]);
     expect(invoices).toHaveLength(1);
     expect(invoices[0].snapshot.items).toEqual(quote.items);
-    expect(invoices[0].snapshot.line.netCents).toBe(1340650);
+    expect(invoices[0].snapshot.line.netCents).toBe(1315706);
     const drawText = vi.spyOn(PDFPage.prototype, "drawText");
     await buildPdf(invoices[0]);
     let text = drawText.mock.calls.map(([value]) => value).join("\n");
-    expect(text).toContain("23 Tonnen Streusalz im BigBag");
-    expect(text).toContain("23 Tonnen Streusalz in 25-kg-Säcken");
-    expect(text).toContain("23 BigBags mit je 1.000 kg");
-    expect(text).toContain("920 Säcke");
+    expect(text).toContain("24 Tonnen Streusalz im BigBag");
+    expect(text).toContain("24 Tonnen Streusalz in 25-kg-Säcken");
+    expect(text).toContain("24 BigBags mit je 1.000 kg");
+    expect(text).toContain("960 Säcke");
     expect(text.match(/Inklusive Lieferung/g)).toHaveLength(2);
     expect(text).not.toContain("Lieferkosten netto");
     expect(text).toContain("Kein Skonto");
@@ -185,8 +185,8 @@ describe("persistent PostgreSQL order lifecycle", () => {
     drawText.mockClear();
     await buildPdf(note);
     text = drawText.mock.calls.map(([value]) => value).join("\n");
-    expect(text).toContain("23 Tonnen Streusalz im BigBag");
-    expect(text).toContain("23 Tonnen Streusalz in 25-kg-Säcken");
+    expect(text).toContain("24 Tonnen Streusalz im BigBag");
+    expect(text).toContain("24 Tonnen Streusalz in 25-kg-Säcken");
     await drainOutbox(db, 1, order.id);
   });
   it("reports SMTP failure, persists retry state and sends the same message ID on retry", async () => {
