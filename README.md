@@ -92,15 +92,15 @@ Passwort-Hashing und Anmeldebegrenzung. Ein Passwortwechsel macht alte Sitzungen
 ## Geschäftsregeln
 
 - Im Einzelbestellformular wird je Gebindeart die ganzzahlige Anzahl der
-  23-t-Ladungen gewaehlt; 0 waehlt die Gebindeart ab. Es gibt kein separates
+  24-t-Ladungen gewaehlt; 0 waehlt die Gebindeart ab. Es gibt kein separates
   Mischprodukt. E-Mail ist der einzige veroeffentlichte Anbieter-Kontaktkanal;
   die Kunden-Telefonnummer bleibt fuer die Lieferabstimmung erforderlich.
 - Verkauf nur an Gewerbetreibende und oeffentliche Auftraggeber, einschliesslich
   Staedten und Gemeinden; keine Privatkunden. Das Pflichtfeld `company` erfasst
   sowohl Unternehmens- als auch Einrichtungsnamen. Die Pflichtbestaetigung
   `businessAccepted` gilt fuer beide zugelassenen Kundengruppen.
-- Interne Warenbasis BigBags: 153 €/Tonne netto, ein BigBag pro Tonne.
-- Interne Warenbasis Sackware: 169 €/Tonne netto, 40 Säcke à 25 kg je 1-Tonnen-Palette.
+- Interne Warenbasis BigBags: 131,12 €/Tonne netto, ein BigBag pro Tonne.
+- Interne Warenbasis Sackware: 167,07 €/Tonne netto, 40 Säcke à 25 kg je 1-Tonnen-Palette.
 - Warenpreisaenderungen gelten fuer neue Preisabrufe. Noch gueltige signierte
   PLZ-Preise behalten Gesamt- und Positionsbetraege bis zum urspruenglichen Ablauf;
   gespeicherte Auftraege und ausgestellte Rechnungen werden nicht neu berechnet.
@@ -110,30 +110,26 @@ Passwort-Hashing und Anmeldebegrenzung. Ein Passwortwechsel macht alte Sitzungen
   (40 Saecke je Tonne). Einzelpreise werden aus dem Gesamtpreis inklusive Lieferung
   abgeleitet und auf Cent gerundet; vor dem Preisabruf bleibt eine Eingabeaufforderung
   statt eines unbelegten Betrags sichtbar.
-- Eine Gebindeart je 23-Tonnen-Lkw. Einzelbestellungen an eine Lieferadresse
+- Eine Gebindeart je 24-Tonnen-Lkw. Einzelbestellungen an eine Lieferadresse
   koennen mehrere Gebindearten in getrennten vollen Lkw-Ladungen enthalten:
-  Beispiel: 23 t BigBags + 23 t Sackware = 46 t, zwei Lkw, eine Rechnung.
+  Beispiel: 24 t BigBags + 24 t Sackware = 48 t, zwei Lkw, eine Rechnung.
   Optionale `items` speichern Mengen und inklusive Positionspreise; alte
   Ein-Gebinde-Snapshots bleiben ohne diese Erweiterung lesbar.
-- Einzelbestellungen: je Gebindeart 23, 46, 69 … Tonnen.
-  Gemeinschaften: genau eine 23-Tonnen-Ladung einer Gebindeart, maximal drei
+- Einzelbestellungen: je Gebindeart 24, 48, 72 … Tonnen.
+  Gemeinschaften: genau eine 24-Tonnen-Ladung einer Gebindeart, maximal drei
   Lieferadressen; der Kunde gibt positive Teilmengen in vollen Tonnen selbst an.
 - Alle Adressen müssen **untereinander in beiden Richtungen** höchstens 20 Straßenkilometer
   auseinanderliegen. Nur Deutschland.
-- Je 23-Tonnen-Lkw: 2 €/Straßenkilometer netto für die einfache gemeinsame Strecke.
+- Je 24-Tonnen-Lkw: 2 €/Straßenkilometer netto für die einfache gemeinsame Strecke.
   Bei einem Unternehmen ist der Ortspunkt der Liefer-PLZ die verbindliche Preisbasis.
   Bei Gemeinschaften wird die kürzeste offene Lkw-Route über alle Stopps gewählt,
   ohne Rückfahrt.
-- Der interne Routenstart ist das Stadtzentrum von Dej (23.8787° E, 47.1425° N),
-  nicht eine bekannte Lageradresse. Für eine exakt ab Lager gerechnete Strecke müssen
-  die Koordinaten vor Inbetriebnahme mit dem Lieferanten abgestimmt werden.
-  Abfahrtsort und Routing-Matrix erscheinen weder im Browser noch in Kundendokumenten.
+- Der interne Routenstart wird serverseitig in `src/lib/routing.ts` festgelegt.
+  Kunden sehen ihren Gesamtpreis inklusive Lieferung.
 - Fracht auf bis zu drei Teilrechnungen proportional nach Tonnen; Rundungsreste werden
   centgenau verteilt. 19 % MwSt. werden je Rechnung gerundet; der Bestellgesamtbetrag
   ist die Summe dieser Rechnungen.
-- Voraussichtliche Lieferung: Bestelltag in Europe/Berlin plus fünf Werktage,
-  Mo–Fr ohne öffentliche Feiertage des Bundeslandes. Lokale Sonderfeiertage werden
-  wie vereinbart bei der Auftragsfreigabe manuell geprüft.
+- Lieferzeit: 5 Tage bis 3 Wochen, je nach Vereinbarung.
 - Rechnungskauf, Zahlung 14 **Kalendertage nach tatsächlicher Lieferung**.
   Zahlung ohne Abzug; kein Skonto. Neue Bestellungen und Dokumente speichern diese
   Bedingung mit `paymentWithoutDiscount`, damit historische Rechnungen unveraendert
@@ -160,12 +156,12 @@ Gemeinschaftsbestellung hinzugefuegt. Der ausdrueckliche Einstieg
 `/bestellen?gemeinschaft=1` oeffnet weiterhin die Gemeinschaftsplanung.
 
 Im Standardablauf liefert `/api/postcode-price` nach Eingabe von Gebinde,
-23-Tonnen-Menge und deutscher Liefer-PLZ automatisch den aktuellen Gesamtpreis
+24-Tonnen-Menge und deutscher Liefer-PLZ automatisch den aktuellen Gesamtpreis
 inklusive Lieferung. Die Antwort enthaelt nur Netto, MwSt., Brutto, die
 Preisauswahl, Gueltigkeitsdaten und einen signierten `postcode-price`-Token,
 keine gesonderten Waren- oder Frachtbetraege.
 Bei mehreren Gebindearten enthaelt die Preisauswahl optional `items` mit
-`product` und `tonnes` je Gebindeart; jede Menge ist ein Vielfaches von 23.
+`product` und `tonnes` je Gebindeart; jede Menge ist ein Vielfaches von 24.
 Die Antwort enthaelt dafuer ebenfalls `items` mit dem jeweiligen Nettopreis
 inklusive Lieferung. Diese Aufteilung wird im signierten Preis mitgebunden
 und unveraendert in die gemeinsame Rechnung und den Lieferschein uebernommen.
