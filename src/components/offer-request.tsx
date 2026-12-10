@@ -74,14 +74,14 @@ export function OfferRequest({ expanded = false, offer, enabled, pricing, validT
   return <div className="offer-request">
     {!expanded && <button className="button offer-toggle full-width" type="button" id="offer-toggle"
       aria-expanded={open} aria-controls="offer-panel" onClick={() => show()}>
-      {receipt ? "Angebot angefordert ✓" : "Unverbindliches Angebot per E-Mail"}
+      {receipt ? "Anfrage erhalten ✓" : "Unverbindliches Angebot per E-Mail"}
     </button>}
     <div id="offer-panel" ref={panel} hidden={!open} tabIndex={-1}>
       {!open ? null : receipt ? <div className="message message-success offer-receipt" role="status">
-        <h2>Ihre Anfrage ist eingegangen.</h2>
-        <p>Ihr PDF-Angebot geht an <b>{receipt.email}</b>. Der Versand erfolgt in etwa 15–20 Minuten oder ab 7 Uhr am nächsten Versandtag (Mo–Sa).</p>
-        {receipt.delivery && <p>Wir prüfen Ihren Lieferwunsch und melden uns gesondert bei Ihnen.</p>}
-        <p>Sie haben noch nichts bestellt.</p>
+        <h2>Vielen Dank für Ihre Anfrage!</h2>
+        <p>Ihr persönliches Angebot senden wir an <b>{receipt.email}</b>.</p>
+        {receipt.delivery && <p>Wir prüfen die Verfügbarkeit und stimmen den Liefertermin gesondert mit Ihnen ab.</p>}
+        <p>Ihre Anfrage ist unverbindlich.</p>
         <button type="button" className="text-link" onClick={() => { setReceipt(undefined); setDelivery(false); }}>Weitere Anfrage stellen</button>
       </div> : <form onSubmit={submit} aria-label="Unverbindliches Angebot anfordern" onChange={() => setError("")}>
         <fieldset disabled={sending} className="offer-fields">
@@ -97,17 +97,17 @@ export function OfferRequest({ expanded = false, offer, enabled, pricing, validT
           </label>
           {delivery && <label className="field">Wunschtermin (optional)
             <input type="date" name="wish" min={new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date())} />
-            <span className="field-help">Wir melden uns gesondert zur Verfügbarkeit. Der Termin ist noch nicht bestätigt.</span>
+            <span className="field-help">Gerne klären wir für Sie, ob eine Lieferung zu diesem Termin möglich ist.</span>
           </label>}
           {!validTotal && <div role="alert" className="message message-error">Bitte wählen Sie mindestens eine ganze Lkw-Ladung aus.</div>}
           {priceError}
           {error && <div role="alert" className="message message-error">{error}</div>}
           {priceError && retry ? <button type="button" className="button full-width" onClick={retry}>Preis erneut berechnen</button> :
             <button type="submit" className="button full-width" aria-live="polite" disabled={!enabled || sending || pricing || !validTotal}>
-              {sending ? "Anfrage wird übermittelt …" : pricing ? "Preis wird berechnet …" : "PDF-Angebot anfordern"}
+              {sending ? "Anfrage wird übermittelt …" : pricing ? "Preis wird berechnet …" : "Anfrage senden"}
             </button>}
           {!enabled && <p>Der Versand ist in dieser Vorschau deaktiviert.</p>}
-          <p>Versand in ca. 15–20 Minuten, Mo–Sa von 7 bis 17 Uhr. Außerhalb dieser Zeiten versenden wir ab 7 Uhr am nächsten Versandtag.</p>
+          <p>Wir bearbeiten Anfragen montags bis samstags von 7 bis 17 Uhr. Ihr Angebot erhalten Sie als PDF per E-Mail.</p>
           <p>Keine Bestellung. Kein Newsletter. <a href="/datenschutz" target="_blank" rel="noopener noreferrer">Datenschutz</a></p>
         </fieldset>
       </form>}
