@@ -1,10 +1,11 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { isDeepStrictEqual } from "node:util";
 import { DELIVERY_TIME, TRUCK_TONNES, type LoadItem, type Product } from "./catalog";
 import { berlinDate, STATES, type State } from "./delivery-date";
 import { postcodePriceInputSchema, quoteInputSchema, type PostcodePriceInput, type QuoteInput } from "./validation";
-import { calculatePostcodeDistance, calculateRoute, postcodeState } from "./routing";
+import { dispatchCoordinates, calculatePostcodeDistance, calculateRoute, postcodeState } from "./routing";
 import { signToken, verifyToken } from "./tokens";
 import { AppError } from "./errors";
 
@@ -42,7 +43,6 @@ export type Quote = z.infer<typeof quoteSchema>;
 export const postcodePriceSchema = z.object({
   input: postcodePriceInputSchema,
   createdOn: z.string(),
-  validUntil: z.number().int(),
   netCents: z.number().int().nonnegative(),
   vatCents: z.number().int().nonnegative(),
   grossCents: z.number().int().nonnegative(),
@@ -50,8 +50,16 @@ export const postcodePriceSchema = z.object({
 });
 export type PostcodePrice = z.infer<typeof postcodePriceSchema>;
 
+const freightCentsPerKm = 200;
+const revision = createHash("sha256").update(JSON.stringify({ priceCentsPerTonne, freightCentsPerKm, dispatchCoordinates, tonnes: TRUCK_TONNES, vat: 19 })).digest("hex");
+export function readSignedPrice(token: string) {
+  return verifyToken(token, "postcode-price", postcodePriceSchema, revision);
+}
+export function readSignedQuote(token: string) {
+  return verifyToken(token, "quote", quoteSchema, revision);
+}
 function roadFreightCents(metres: number, trucks: number) {
-  return Math.round(metres / 1000 * 200) * trucks;
+  return Math.round(metres / 1000 * freightCentsPerKm) * trucks;
 }
 function goodsPrice(product: Product, tonnes: number, items?: LoadItem[]) {
   return (items ?? [{ product, tonnes }]).reduce((sum, item) => sum + item.tonnes * priceCentsPerTonne[item.product], 0);
@@ -71,13 +79,13 @@ export async function createPostcodePrice(input: PostcodePriceInput) {
   if (![freightCents, goodsCents, netCents, vatCents, grossCents].every(Number.isSafeInteger)) {
     throw new AppError("Diese Menge überschreitet die technische Grenze der Online-Preisberechnung. Bitte kontaktieren Sie uns.");
   }
-  const price: PostcodePrice = { input, createdOn: berlinDate(), validUntil: Date.now() + 30 * 60 * 1000, netCents, vatCents, grossCents, ...(input.items ? { items: itemPrices(input.items, freightCents) } : {}) };
-  return { price, token: signToken("postcode-price", price, 30 * 60) };
+  const price: PostcodePrice = { input, createdOn: berlinDate(), netCents, vatCents, grossCents, ...(input.items ? { items: itemPrices(input.items, freightCents) } : {}) };
+  return { price, token: signToken("postcode-price", price, { revision }) };
 }
 export function acceptedPostcodePrice(token: string, input: PostcodePriceInput) {
-  const price = verifyToken(token, "postcode-price", postcodePriceSchema);
-  if (!isDeepStrictEqual(input, price.input) || price.createdOn !== berlinDate() || price.validUntil <= Date.now()) {
-    throw new AppError("PLZ, Menge, Gebinde oder Preisgültigkeit hat sich geändert. Bitte den aktuellen Preis erneut abrufen.");
+  const price = readSignedPrice(token);
+  if (!isDeepStrictEqual(input, price.input)) {
+    throw new AppError("PLZ, Menge oder Gebinde hat sich geändert. Bitte den aktuellen Preis erneut abrufen.");
   }
   return price;
 }
@@ -138,19 +146,16 @@ export async function createQuote(input: QuoteInput, postcodePriceToken?: string
   const route = price
     ? { states: [postcodeState(address.postcode)], labels: [`${address.street}, ${address.postcode} ${address.city}`] }
     : await calculateRoute(input);
-  if (price && (price.validUntil <= Date.now() || price.createdOn !== berlinDate())) {
-    throw new AppError("Der angezeigte Preis ist abgelaufen. Bitte den aktuellen Preis erneut abrufen.");
-  }
   const fixedFreightCents = price ? price.netCents - goodsPrice(input.product, price.input.tonnes, input.items) : undefined;
   const quote = priceQuote(input, route, new Date(), fixedFreightCents);
   if (price) quote.addressValidation = "postcode";
   if (price?.items) quote.items = price.items;
-  return { quote, token: signToken("quote", quote, price ? (price.validUntil - Date.now()) / 1000 : 30 * 60) };
+  return { quote, token: signToken("quote", quote, { revision }) };
 }
 export function acceptedQuote(token: string, input: QuoteInput) {
-  const quote = verifyToken(token, "quote", quoteSchema);
-  if (!isDeepStrictEqual(input, quote.input) || quote.createdOn !== berlinDate()) {
-    throw new AppError("Menge, Adresse oder Bestelltag hat sich geändert. Bitte den Gesamtpreis erneut bestätigen.");
+  const quote = readSignedQuote(token);
+  if (!isDeepStrictEqual(input, quote.input)) {
+    throw new AppError("Menge, Gebinde oder Adresse hat sich geändert. Bitte den Gesamtpreis erneut bestätigen.");
   }
-  return quote;
+  return { ...quote, createdOn: berlinDate() };
 }

@@ -10,7 +10,7 @@ const regions: Record<string, State> = {
   Hessen: "HE", "Mecklenburg-Vorpommern": "MV", Niedersachsen: "NI", "Nordrhein-Westfalen": "NW",
   "Rheinland-Pfalz": "RP", Saarland: "SL", Sachsen: "SN", "Sachsen-Anhalt": "ST", "Schleswig-Holstein": "SH", Thüringen: "TH",
 };
-const dispatchCoordinates = [16.300278, 54.126111];
+export const dispatchCoordinates = [16.300278, 54.126111];
 const postcodeCoordinates: Readonly<Record<string, number[]>> = germanPostcodes.postcodes;
 const postcodeStates: Readonly<Record<string, string>> = germanPostcodes.states;
 const geocodeSchema = z.object({
