@@ -14,7 +14,7 @@ export default function OfferPage() {
     <div className="page-intro" id="angebot"><div className="container">
       <div className="breadcrumbs"><Link href="/">Startseite</Link> / Anfrage</div>
       <h1>Ihr Angebot per E-Mail</h1>
-      <p>Menge wählen, Liefer-PLZ und E-Mail eintragen, dann das PDF anfordern. Ihre Anfrage ist unverbindlich.</p>
+      <p>Wie viel Streusalz benötigen Sie und wohin dürfen wir liefern? Gerne erstellen wir Ihnen ein unverbindliches Angebot.</p>
     </div></div>
     <Checkout requestOnly initialProduct="bigbag" community={false} enabled={isLiveReady()} legalVersion="" />
   </main>;
