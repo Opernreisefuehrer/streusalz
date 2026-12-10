@@ -137,7 +137,7 @@ export async function composeOffer(id: string, requested: Date, offer: Offer, ph
   line(business.email, 44, 79, 9);
   clickable(`mailto:${business.email}`, [44, 75, 235, 90]);
   line("www.streusalz-grosshandel.de", 551, 79, 9, true, navy, true);
-  line("Für Unternehmen und öffentliche Auftraggeber. Diese Anfrage löst keine Bestellung aus.", 44, 54, 8, false, slate);
+  line("Für Unternehmen und öffentliche Auftraggeber. Diese Anfrage hat noch keine Bestellung ausgelöst.", 44, 54, 8, false, slate);
 
   const summary = rows.map(r => `${r.title} · ${r.qty} · ${r.unit} netto je t`);
   const product = offer.items.length === 1 && offer.items[0].product === "bags"
