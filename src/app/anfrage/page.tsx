@@ -10,12 +10,11 @@ export const metadata: Metadata = {
 };
 
 export default function OfferPage() {
-  return <main id="main">
-    <div className="page-intro"><div className="container">
+  return <main id="main" className="inquiry-page">
+    <div className="page-intro" id="angebot"><div className="container">
       <div className="breadcrumbs"><Link href="/">Startseite</Link> / Anfrage</div>
-      <p className="eyebrow">UNVERBINDLICHE ANFRAGE</p>
       <h1>Ihr Angebot per E-Mail</h1>
-      <p>Wählen Sie Gebinde und Menge und geben Sie Ihre Liefer-PLZ ein. Sie sehen sofort den Preis inklusive Lieferung und können Ihr Angebot als PDF anfordern. Damit bestellen Sie noch nichts.</p>
+      <p>Menge wählen, Liefer-PLZ und E-Mail eintragen, dann das PDF anfordern. Ihre Anfrage ist unverbindlich.</p>
     </div></div>
     <Checkout requestOnly initialProduct="bigbag" community={false} enabled={isLiveReady()} legalVersion="" />
   </main>;
