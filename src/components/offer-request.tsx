@@ -108,7 +108,7 @@ export function OfferRequest({ expanded = false, offer, enabled, pricing, validT
             </button>}
           {!enabled && <p>Der Versand ist in dieser Vorschau deaktiviert.</p>}
           <p>Wir bearbeiten Anfragen montags bis samstags von 7 bis 17 Uhr. Ihr Angebot erhalten Sie als PDF per E-Mail.</p>
-          <p>Keine Bestellung. Kein Newsletter. <a href="/datenschutz" target="_blank" rel="noopener noreferrer">Datenschutz</a></p>
+          <p><a href="/datenschutz" target="_blank" rel="noopener noreferrer">Datenschutz</a></p>
         </fieldset>
       </form>}
     </div>
