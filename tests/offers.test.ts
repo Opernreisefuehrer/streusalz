@@ -53,12 +53,25 @@ describe("offer requests", () => {
     expect(msg.html).toContain("tel:" + phone);
     expect(msg.text).toContain("solange der Vorrat reicht");
     expect(msg.text).toContain("4.398,23");
+    for (const body of [msg.text, msg.html]) {
+      expect(body).toContain("24 Tonnen Streusalz in BigBags");
+      expect(body).not.toMatch(/automatisch|15.?20 Minuten|Versandtag|gesondert mit Ihnen/i);
+    }
     expect(msg.html).not.toMatch(/Manowo|Einkaufspreis|30 Minuten|Tageswechsel|gültig bis/i);
     expect(orderLink(choice)).toBe("https://www.streusalz-grosshandel.de/bestellen?plz=08451&bigbags=1");
     const pdf = await PDFDocument.load(msg.attachments[0].content);
     expect(pdf.getPageCount()).toBe(1);
     expect(pdf.getPage(0).node.Annots()?.size()).toBe(3);
     expect(sendMail).not.toHaveBeenCalled();
+  });
+  it("acknowledges the requested day without confirming delivery", async () => {
+    const msg = await composeOffer("12345678", open(), {
+      ...choice, items: [{ ...choice.items[0], product: "bags" }], availability: "2027-01-20",
+    }, phone);
+    for (const body of [msg.html, msg.text]) {
+      expect(body).toContain("24 Tonnen Streusalz in 25-kg-Säcken");
+      expect(body).toContain("Ob wir am 20.01.2027 liefern können, klären wir gesondert mit Ihnen.");
+    }
   });
   it("forwards an optional delivery date to the seller without sending the customer offer early", async () => {
     const client = new PGlite();
