@@ -3,7 +3,7 @@ import type { Product, LoadItem } from "../../src/lib/catalog";
 test("homepage exposes descriptive search metadata, its topic and canonical identity", async ({ page, request }) => {
   await page.goto("/");
   const title = "Streusalz Großhandel: BigBags & 25-kg-Säcke kaufen";
-  const description = "Streusalz im Großhandel kaufen: BigBags und 25-kg-Säcke ab 23 t. Lieferung deutschlandweit auf Rechnung für Gewerbe, Winterdienste, Städte und Gemeinden.";
+  const description = "Streusalz im Großhandel kaufen: BigBags und 25-kg-Säcke ab 24 t. Lieferung deutschlandweit auf Rechnung für Gewerbe, Winterdienste, Städte und Gemeinden.";
   await expect(page).toHaveTitle(title);
   await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", description);
   await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", title);
@@ -53,6 +53,7 @@ test("professional storefront, navigation and responsive layout", async ({ page 
   await page.goto("/");
   await expect(page).toHaveTitle(/Streusalz Großhandel/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Streusalz Großhandel/);
+  await expect(page.locator(".hero-facts")).toContainText("5 Tage bis 3 Wochen");
   await expect(page.locator(".hero-image")).toBeVisible();
   expect(await page.locator(".hero-image").evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -70,12 +71,12 @@ test("single company is the default and community ordering is an optional specia
   await expect(page.locator(".site-footer")).toContainText("Nur für Gewerbetreibende und öffentliche Auftraggeber, z. B. Städte und Gemeinden. Kein Verkauf an Privatkunden.");
   await expect(page.locator(".participant-block")).toHaveCount(1);
   await expect(page.getByRole("heading", { name: "Rechnungsempfänger & Lieferung" })).toBeVisible();
-  await expect(page.getByLabel("BigBags: Anzahl der 23-t-Ladungen")).toHaveValue("1");
-  await expect(page.getByLabel("25-kg-Sackware: Anzahl der 23-t-Ladungen")).toHaveValue("0");
-  await expect(page.getByLabel("BigBags: Anzahl der 23-t-Ladungen")).toHaveAttribute("step", "1");
+  await expect(page.getByLabel("BigBags: Anzahl der 24-t-Ladungen")).toHaveValue("1");
+  await expect(page.getByLabel("25-kg-Sackware: Anzahl der 24-t-Ladungen")).toHaveValue("0");
+  await expect(page.getByLabel("BigBags: Anzahl der 24-t-Ladungen")).toHaveAttribute("step", "1");
   const quantity = page.getByLabel("Menge in Tonnen", { exact: true });
   const postcode = page.getByLabel("Liefer-PLZ", { exact: true });
-  await expect(quantity).toHaveValue("23");
+  await expect(quantity).toHaveValue("24");
   await expect(quantity).toHaveAttribute("readonly", "");
   const quantityBounds = await quantity.boundingBox();
   const postcodeBounds = await postcode.boundingBox();
@@ -106,9 +107,9 @@ test("single company is the default and community ordering is an optional specia
   await expect(page.getByRole("heading", { name: "Ihre Bestellgemeinschaft" })).toBeVisible();
   await expect(page.locator(".participant-block")).toHaveCount(2);
   await expect(page.getByLabel("Menge in vollen Tonnen").first()).toHaveAttribute("step", "1");
-  await expect(page.getByLabel("Menge in vollen Tonnen").first()).toHaveValue("23");
+  await expect(page.getByLabel("Menge in vollen Tonnen").first()).toHaveValue("24");
   await expect(page.getByLabel("Menge in vollen Tonnen").nth(1)).toHaveValue("");
-  await page.getByLabel("Menge in vollen Tonnen").first().fill("22");
+  await page.getByLabel("Menge in vollen Tonnen").first().fill("23");
   await page.getByLabel("Menge in vollen Tonnen").nth(1).fill("1");
   await add.click();
   await expect(page.locator(".participant-block")).toHaveCount(3);
@@ -117,7 +118,7 @@ test("single company is the default and community ordering is an optional specia
   await page.getByRole("button", { name: "Entfernen", exact: true }).last().click();
   await page.getByRole("button", { name: "Entfernen", exact: true }).last().click();
   await expect(page.locator(".participant-block")).toHaveCount(1);
-  await expect(page.getByLabel("BigBags: Anzahl der 23-t-Ladungen")).toHaveValue("1");
+  await expect(page.getByLabel("BigBags: Anzahl der 24-t-Ladungen")).toHaveValue("1");
   await expect(page.getByRole("heading", { name: "Rechnungsempfänger & Lieferung" })).toBeVisible();
   await page.getByText("Sonderfall: Gemeinschaftsbestellung mit weiteren Auftraggebern", { exact: true }).click();
   await add.click();
@@ -169,7 +170,7 @@ test("postcode all-in price appears automatically and is preserved during addres
   await page.route("**/api/quote", async route => {
     finalRequest = route.request().postDataJSON();
     await route.fulfill({ json: {
-      quote: { netCents: 863500, vatCents: 164065, grossCents: 1027565, lines: [{ tonnes: 23, grossCents: 1027565, resolvedAddress: "Teststraße 1, 55118 Mainz", deliveryDate: "2026-11-09" }] },
+      quote: { netCents: 863500, vatCents: 164065, grossCents: 1027565, lines: [{ tonnes: 24, grossCents: 1027565, resolvedAddress: "Teststraße 1, 55118 Mainz", deliveryTime: "5 Tage bis 3 Wochen, je nach Vereinbarung" }] },
       token: "test-final-address-quote-token",
     } });
   });
@@ -192,7 +193,7 @@ test("postcode all-in price appears automatically and is preserved during addres
   await expect(summary.getByRole("heading", { name: "Aktueller Preis inkl. Lieferung" })).toHaveCSS("color", "rgb(31, 81, 48)");
   await expect(tonnePrice.locator("span")).toHaveCSS("color", "rgb(54, 93, 64)");
   await expect(summary.locator(".fine-print")).toHaveCSS("color", "rgb(54, 93, 64)");
-  expect(requests).toEqual([{ product: "bigbag", postcode: "55118", tonnes: 23 }]);
+  expect(requests).toEqual([{ product: "bigbag", postcode: "55118", tonnes: 24 }]);
   await expect(page.getByLabel("Name des Unternehmens / der Einrichtung")).toHaveValue("");
   await expect(orderShortcut).toBeVisible();
   await expect(orderShortcut).toHaveAttribute("type", "button");
@@ -202,7 +203,7 @@ test("postcode all-in price appears automatically and is preserved during addres
   await expect(page.getByRole("button", { name: /Zahlungspflichtig bestellen/ })).toBeDisabled();
   await expect(page.locator(".participant-block").getByLabel("Postleitzahl")).toHaveValue("55118");
   await expect(summary).toContainText("8.635,00");
-  await expect(tonnePrice).toContainText("375,43");
+  await expect(tonnePrice).toContainText("359,79");
   await expect(summary).not.toContainText(/Lieferkosten|Fracht|ca\.|ungefähr|Schätzung|Warenwert/);
   await page.getByLabel("Lieferanschrift: Straße und Hausnummer").fill("Teststraße 1");
   await page.getByLabel("Ort", { exact: true }).fill("Mainz");
@@ -220,8 +221,8 @@ test("postcode all-in price appears automatically and is preserved during addres
   await expect(confirmed).toHaveCSS("background-color", "rgb(237, 247, 239)");
   await expect(page.locator('.message-error[role="alert"]')).toHaveCount(0);
   await expect(summary).toHaveCSS("background-color", "rgb(237, 247, 239)");
-  await expect(tonnePrice).toContainText("375,43");
-  expect(finalRequest).toMatchObject({ postcodePriceToken: "test-postcode-price-token", deliveries: [{ tonnes: 23, address: { street: "Teststraße 1", postcode: "55118", city: "Mainz" } }] });
+  await expect(tonnePrice).toContainText("359,79");
+  expect(finalRequest).toMatchObject({ postcodePriceToken: "test-postcode-price-token", deliveries: [{ tonnes: 24, address: { street: "Teststraße 1", postcode: "55118", city: "Mainz" } }] });
   await expect(summary).toContainText("8.635,00");
   await expect(summary).not.toContainText(/Lieferkosten|Fracht|ca\.|ungefähr|Schätzung|Warenwert/);
   await orderShortcut.click();
@@ -257,7 +258,7 @@ test("unrouteable postcodes offer a personal quote without fake prices and recov
   expect(mailto.protocol).toBe("mailto:");
   expect(mailto.pathname).toBe("info@streusalz-grosshandel.de");
   expect(mailto.searchParams.get("subject")).toContain("27498");
-  expect(mailto.searchParams.get("body")).toContain("23 Tonnen nach PLZ 27498");
+  expect(mailto.searchParams.get("body")).toContain("24 Tonnen nach PLZ 27498");
   await expect(page.locator("main [role='alert']")).toHaveCount(0);
   const summary = page.getByRole("complementary", { name: "Preisübersicht" });
   await expect(summary.getByRole("button", { name: "Jetzt bestellen", exact: true })).toHaveCount(0);
@@ -273,7 +274,7 @@ test("postcode all-in prices are invalidated and fetched again when quantity, pr
   await page.route("**/api/postcode-price", async route => {
     const input = route.request().postDataJSON();
     requests.push(input);
-    const netCents = (input.product === "bigbag" ? 863500 : 886500) * input.tonnes / 23;
+    const netCents = (input.product === "bigbag" ? 863500 : 886500) * input.tonnes / 24;
     const vatCents = Math.round(netCents * .19);
     await route.fulfill({ json: {
       price: { input, createdOn: "2026-11-02", validUntil: Date.now() + 1800000, netCents, vatCents, grossCents: netCents + vatCents },
@@ -286,25 +287,25 @@ test("postcode all-in prices are invalidated and fetched again when quantity, pr
   const summary = page.getByRole("complementary", { name: "Preisübersicht" });
   const tonnePrice = summary.locator(".summary-row").filter({ hasText: "Pro Tonne netto inkl. Lieferung" });
   await expect(summary).toContainText("8.635,00");
-  await expect(tonnePrice).toContainText("375,43");
-  await page.getByLabel("BigBags: Anzahl der 23-t-Ladungen").fill("2");
+  await expect(tonnePrice).toContainText("359,79");
+  await page.getByLabel("BigBags: Anzahl der 24-t-Ladungen").fill("2");
   await expect(summary).toContainText("17.270,00");
-  await expect(tonnePrice).toContainText("375,43");
+  await expect(tonnePrice).toContainText("359,79");
   expect(requests).toHaveLength(2);
-  expect(requests[1]).toEqual({ product: "bigbag", postcode: "55118", tonnes: 46 });
-  await page.getByLabel("BigBags: Anzahl der 23-t-Ladungen").fill("0");
-  await page.getByLabel("25-kg-Sackware: Anzahl der 23-t-Ladungen").fill("2");
+  expect(requests[1]).toEqual({ product: "bigbag", postcode: "55118", tonnes: 48 });
+  await page.getByLabel("BigBags: Anzahl der 24-t-Ladungen").fill("0");
+  await page.getByLabel("25-kg-Sackware: Anzahl der 24-t-Ladungen").fill("2");
   await expect(summary).toContainText("17.730,00");
-  await expect(tonnePrice).toContainText("385,43");
-  await expect(summary.locator(".summary-row").filter({ hasText: "Pro 25-kg-Sack netto inkl. Lieferung" })).toContainText("9,64");
+  await expect(tonnePrice).toContainText("369,38");
+  await expect(summary.locator(".summary-row").filter({ hasText: "Pro 25-kg-Sack netto inkl. Lieferung" })).toContainText("9,23");
   await postcode.fill("10115");
   await expect.poll(() => requests.length).toBe(4);
-  expect(requests[3]).toEqual({ product: "bags", postcode: "10115", tonnes: 46 });
-  await page.getByLabel("25-kg-Sackware: Anzahl der 23-t-Ladungen").clear();
+  expect(requests[3]).toEqual({ product: "bags", postcode: "10115", tonnes: 48 });
+  await page.getByLabel("25-kg-Sackware: Anzahl der 24-t-Ladungen").clear();
   await expect(tonnePrice).toContainText("PLZ eingeben");
   await expect(summary).not.toHaveClass(/message-success/);
   await expect(summary.getByRole("button", { name: "Jetzt bestellen", exact: true })).toHaveCount(0);
-  await page.getByLabel("BigBags: Anzahl der 23-t-Ladungen").fill("1");
+  await page.getByLabel("BigBags: Anzahl der 24-t-Ladungen").fill("1");
   await expect(tonnePrice).toBeVisible();
   await expect(summary.getByText("Pro 25-kg-Sack netto inkl. Lieferung", { exact: true })).toHaveCount(0);
 });
@@ -335,8 +336,8 @@ test("community overview shows delivery-inclusive tonne and sack prices after ad
     const { deliveries } = route.request().postDataJSON();
     await route.fulfill({ json: {
       quote: { netCents: 886500, vatCents: 168435, grossCents: 1054935, lines: deliveries.map((delivery: { tonnes: number; address: { street: string } }) => ({
-        tonnes: delivery.tonnes, grossCents: Math.round(1054935 * delivery.tonnes / 23),
-        resolvedAddress: delivery.address.street, deliveryDate: "2026-11-09",
+        tonnes: delivery.tonnes, grossCents: Math.round(1054935 * delivery.tonnes / 24),
+        resolvedAddress: delivery.address.street, deliveryTime: "5 Tage bis 3 Wochen, je nach Vereinbarung",
       })) },
       token: "test-community-quote-token",
     } });
@@ -354,14 +355,14 @@ test("community overview shows delivery-inclusive tonne and sack prices after ad
   let index = 0;
   for (const participant of await page.locator(".participant-block").all()) {
     await expect(participant.getByLabel("Menge in vollen Tonnen")).toHaveValue("");
-    await participant.getByLabel("Menge in vollen Tonnen").fill(String([10, 8, 5][index++]));
+    await participant.getByLabel("Menge in vollen Tonnen").fill(String([10, 8, 6][index++]));
     await participant.getByLabel("Lieferanschrift: Straße und Hausnummer").fill("Teststraße 1");
     await participant.getByLabel("Postleitzahl").fill("55118");
     await participant.getByLabel("Ort", { exact: true }).fill("Mainz");
   }
   await page.getByRole("button", { name: /(?:Lieferadresse|PLZ) prüfen & Gesamtpreis bestätigen/ }).click();
-  await expect(tonnePrice).toContainText("385,43");
-  await expect(sackPrice).toContainText("9,64");
+  await expect(tonnePrice).toContainText("369,38");
+  await expect(sackPrice).toContainText("9,23");
   await expect(summary).toContainText("8.865,00");
   await summary.getByRole("button", { name: "Jetzt bestellen", exact: true }).click();
   await expect(page.locator(".participant-block").first().getByLabel("Name des Unternehmens / der Einrichtung")).toBeFocused();
@@ -372,7 +373,7 @@ test("community overview shows delivery-inclusive tonne and sack prices after ad
 test("one order supports differently loaded trucks, correct product unit prices and a single invoice recipient", async ({ page }) => {
   function amounts(input: { product: Product; tonnes: number; items?: LoadItem[] }) {
     const items = (input.items ?? [{ product: input.product, tonnes: input.tonnes }]).map(item => ({
-      ...item, netCents: item.tonnes * (item.product === "bigbag" ? 15300 : 16900) + 300000 * item.tonnes / 23,
+      ...item, netCents: item.tonnes * (item.product === "bigbag" ? 13112 : 16707) + 300000 * item.tonnes / 24,
     }));
     const netCents = items.reduce((sum, item) => sum + item.netCents, 0), vatCents = Math.round(netCents * .19);
     return { netCents, vatCents, grossCents: netCents + vatCents, ...(input.items ? { items } : {}) };
@@ -388,50 +389,51 @@ test("one order supports differently loaded trucks, correct product unit prices 
     const input = route.request().postDataJSON();
     finalRequest = input;
     const totals = amounts({ ...input, tonnes: input.deliveries[0].tonnes });
-    await route.fulfill({ json: { quote: { ...totals, lines: [{ tonnes: input.deliveries[0].tonnes, grossCents: totals.grossCents, deliveryDate: "2026-11-09", resolvedAddress: "Teststraße 1, 65719 Hofheim" }] }, token: "test-mixed-final-quote-token" } });
+    await route.fulfill({ json: { quote: { ...totals, lines: [{ tonnes: input.deliveries[0].tonnes, grossCents: totals.grossCents, deliveryTime: "5 Tage bis 3 Wochen, je nach Vereinbarung", resolvedAddress: "Teststraße 1, 65719 Hofheim" }] }, token: "test-mixed-final-quote-token" } });
   });
   await page.goto("/bestellen");
   await expect(page.locator(".product-option")).toHaveCount(2);
   await expect(page.getByRole("radio")).toHaveCount(0);
   await expect(page.getByText("Mehrere Gebindearten", { exact: true })).toHaveCount(0);
-  await page.getByLabel("25-kg-Sackware: Anzahl der 23-t-Ladungen").fill("1");
-  await expect(page.getByLabel("BigBags: Anzahl der 23-t-Ladungen")).toHaveValue("1");
-  await expect(page.getByLabel("25-kg-Sackware: Anzahl der 23-t-Ladungen")).toHaveValue("1");
-  await expect(page.locator("form")).toContainText("Beispiel: 23 t BigBags + 23 t 25-kg-Sackware");
+  await page.getByLabel("25-kg-Sackware: Anzahl der 24-t-Ladungen").fill("1");
+  await expect(page.getByLabel("BigBags: Anzahl der 24-t-Ladungen")).toHaveValue("1");
+  await expect(page.getByLabel("25-kg-Sackware: Anzahl der 24-t-Ladungen")).toHaveValue("1");
+  await expect(page.locator("form")).toContainText("Beispiel: 24 t BigBags + 24 t 25-kg-Sackware");
   await expect(page.locator(".participant-block")).toHaveCount(1);
   await page.getByLabel("Liefer-PLZ", { exact: true }).fill("65719");
   const summary = page.getByRole("complementary", { name: "Preisübersicht" });
-  await expect(summary).toContainText("13.406,00");
-  await expect(summary.locator(".summary-row").filter({ hasText: "23 t BigBags · pro Tonne" })).toContainText("283,43");
-  await expect(summary.locator(".summary-row").filter({ hasText: "23 t 25-kg-Sackware · pro Tonne" })).toContainText("299,43");
-  await expect(summary.locator(".summary-row").filter({ hasText: "Pro 25-kg-Sack" })).toContainText("7,49");
-  expect(requests[0]).toMatchObject({ tonnes: 46, items: [{ product: "bigbag", tonnes: 23 }, { product: "bags", tonnes: 23 }] });
+  await expect(summary).toContainText("13.156,56");
+  await expect(summary.locator(".summary-row").filter({ hasText: "24 t BigBags · pro Tonne" })).toContainText("256,12");
+  await expect(summary.locator(".summary-row").filter({ hasText: "24 t 25-kg-Sackware · pro Tonne" })).toContainText("292,07");
+  await expect(summary.locator(".summary-row").filter({ hasText: "Pro 25-kg-Sack" })).toContainText("7,30");
+  expect(requests[0]).toMatchObject({ tonnes: 48, items: [{ product: "bigbag", tonnes: 24 }, { product: "bags", tonnes: 24 }] });
   await page.getByLabel("Lieferanschrift: Straße und Hausnummer").fill("Teststraße 1");
   await page.getByLabel("Ort", { exact: true }).fill("Hofheim");
   await page.getByRole("button", { name: /(?:Lieferadresse|PLZ) prüfen & Gesamtpreis bestätigen/ }).click();
   await expect(summary).toContainText("Teststraße 1, 65719 Hofheim");
-  expect(finalRequest).toMatchObject({ items: [{ product: "bigbag", tonnes: 23 }, { product: "bags", tonnes: 23 }], deliveries: [{ tonnes: 46 }], postcodePriceToken: "test-mixed-postcode-price-token" });
-  await page.getByLabel("BigBags: Anzahl der 23-t-Ladungen").fill("2");
-  await expect(summary).toContainText("19.925,00");
-  await expect(page.getByLabel("Menge in Tonnen", { exact: true })).toHaveValue("69");
-  expect(requests.at(-1)).toMatchObject({ tonnes: 69, items: [{ product: "bigbag", tonnes: 46 }, { product: "bags", tonnes: 23 }] });
-  await page.getByLabel("BigBags: Anzahl der 23-t-Ladungen").fill("1");
-  await expect(summary).toContainText("13.406,00");
-  await page.getByLabel("25-kg-Sackware: Anzahl der 23-t-Ladungen").fill("2");
-  await expect(summary).toContainText("20.293,00");
+  await expect(summary).toContainText("5 Tage bis 3 Wochen, je nach Vereinbarung");
+  expect(finalRequest).toMatchObject({ items: [{ product: "bigbag", tonnes: 24 }, { product: "bags", tonnes: 24 }], deliveries: [{ tonnes: 48 }], postcodePriceToken: "test-mixed-postcode-price-token" });
+  await page.getByLabel("BigBags: Anzahl der 24-t-Ladungen").fill("2");
+  await expect(summary).toContainText("19.303,44");
+  await expect(page.getByLabel("Menge in Tonnen", { exact: true })).toHaveValue("72");
+  expect(requests.at(-1)).toMatchObject({ tonnes: 72, items: [{ product: "bigbag", tonnes: 48 }, { product: "bags", tonnes: 24 }] });
+  await page.getByLabel("BigBags: Anzahl der 24-t-Ladungen").fill("1");
+  await expect(summary).toContainText("13.156,56");
+  await page.getByLabel("25-kg-Sackware: Anzahl der 24-t-Ladungen").fill("2");
+  await expect(summary).toContainText("20.166,24");
   await expect(summary).not.toContainText("Teststraße 1, 65719 Hofheim");
-  await page.getByLabel("25-kg-Sackware: Anzahl der 23-t-Ladungen").fill("1.5");
-  await expect(page.locator('.message-error[role="alert"]')).toContainText("Je Gebindeart sind volle 23-Tonnen-Ladungen erforderlich");
+  await page.getByLabel("25-kg-Sackware: Anzahl der 24-t-Ladungen").fill("1.5");
+  await expect(page.locator('.message-error[role="alert"]')).toContainText("Je Gebindeart sind volle 24-Tonnen-Ladungen erforderlich");
   await expect(summary).not.toHaveClass(/price-success/);
-  await page.getByLabel("25-kg-Sackware: Anzahl der 23-t-Ladungen").fill("-1");
+  await page.getByLabel("25-kg-Sackware: Anzahl der 24-t-Ladungen").fill("-1");
   await expect(summary).not.toHaveClass(/price-success/);
   await expect(page.getByRole("button", { name: /(?:Lieferadresse|PLZ) prüfen & Gesamtpreis bestätigen/ })).toBeDisabled();
-  await page.getByLabel("25-kg-Sackware: Anzahl der 23-t-Ladungen").fill("1");
-  await expect(summary).toContainText("13.406,00");
+  await page.getByLabel("25-kg-Sackware: Anzahl der 24-t-Ladungen").fill("1");
+  await expect(summary).toContainText("13.156,56");
   await page.getByText("Sonderfall: Gemeinschaftsbestellung mit weiteren Auftraggebern", { exact: true }).click();
   await expect(page.getByRole("button", { name: "+ Weiteren Auftraggeber hinzufügen", exact: true })).toBeDisabled();
-  await page.getByLabel("25-kg-Sackware: Anzahl der 23-t-Ladungen").fill("0");
-  await expect(summary).toContainText("6.519,00");
+  await page.getByLabel("25-kg-Sackware: Anzahl der 24-t-Ladungen").fill("0");
+  await expect(summary).toContainText("6.146,88");
   await expect(summary.getByText("Pro 25-kg-Sack netto inkl. Lieferung", { exact: true })).toHaveCount(0);
   expect(requests.at(-1)).not.toHaveProperty("items");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -449,15 +451,15 @@ test("postcode price errors are visible next to the postcode form", async ({ pag
 });
 test("quantity rules, product separation and clear missing routing configuration", async ({ page }) => {
   await page.goto("/bestellen?produkt=bags");
-  await expect(page.getByLabel("25-kg-Sackware: Anzahl der 23-t-Ladungen")).toHaveValue("1");
-  await expect(page.getByLabel("BigBags: Anzahl der 23-t-Ladungen")).toHaveValue("0");
+  await expect(page.getByLabel("25-kg-Sackware: Anzahl der 24-t-Ladungen")).toHaveValue("1");
+  await expect(page.getByLabel("BigBags: Anzahl der 24-t-Ladungen")).toHaveValue("0");
   const summary = page.getByRole("complementary", { name: "Preisübersicht" });
   await expect(summary.locator(".summary-row").filter({ hasText: "Pro Tonne netto inkl. Lieferung" })).toContainText("PLZ eingeben");
   await expect(summary.locator(".summary-row").filter({ hasText: "Pro 25-kg-Sack netto inkl. Lieferung" })).toContainText("PLZ eingeben");
-  await page.getByLabel("25-kg-Sackware: Anzahl der 23-t-Ladungen").fill("0.5");
-  await expect(page.locator('.message-error[role="alert"]')).toContainText("23, 46, 69");
+  await page.getByLabel("25-kg-Sackware: Anzahl der 24-t-Ladungen").fill("0.5");
+  await expect(page.locator('.message-error[role="alert"]')).toContainText("24, 48, 72");
   await expect(page.getByRole("button", { name: /(?:Lieferadresse|PLZ) prüfen & Gesamtpreis bestätigen/ })).toBeDisabled();
-  await page.getByLabel("25-kg-Sackware: Anzahl der 23-t-Ladungen").fill("1");
+  await page.getByLabel("25-kg-Sackware: Anzahl der 24-t-Ladungen").fill("1");
   await page.getByRole("button", { name: /(?:Lieferadresse|PLZ) prüfen & Gesamtpreis bestätigen/ }).click();
   await expect(page.locator('.message-error[role="alert"]')).toContainText("ausfüllen");
 });
