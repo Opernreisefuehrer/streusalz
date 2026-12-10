@@ -27,3 +27,43 @@
 .product-option.field{margin:0;gap:6px}.product-option.field input{width:80px;padding:6px 9px;font-size:13px;font-weight:400;background:#ffffffb3;border-color:var(--line)}.product-option.field .field-help{font-weight:400}.field input[readonly]{background:#f7f9fb}
 .offer-request{margin:10px 0 16px}.offer-request .button{gap:10px;min-height:46px;padding:13px 12px}.offer-request .offer-toggle{background:#fff;color:#15324a;border:1px solid #779382}.offer-request .offer-toggle:hover{background:#f5faf7}.offer-request form{padding:16px 14px;background:white;border:1px solid #c9dfce;border-radius:8px;margin-top:8px}.offer-request input{min-width:0}.offer-request .field{margin-bottom:10px}.offer-request p{font-size:12px;line-height:1.55;margin:10px 0 0}.offer-request .message{margin:8px 0;padding:12px}.offer-request a,.offer-jump{font-weight:600;text-decoration:underline;text-underline-offset:3px}.offer-contact{display:block;text-align:center;font-size:12px;margin-top:14px}.offer-jump{display:none;background:none;border:0;padding:0 0 12px;color:#173e58;font-size:14px}
 @media(max-width:1000px){.offer-jump{display:block}.offer-request .field input{font-size:16px}}
+.inquiry-page .page-intro{padding:22px 0 24px}
+.inquiry-page .page-intro h1{font-size:clamp(1.75rem,3.6vw,2.65rem);margin:0 0 10px}
+.inquiry-page .breadcrumbs{margin-bottom:12px}
+.inquiry-page .checkout-layout{padding-block:24px 54px;gap:22px}
+.inquiry-page .panel{min-width:0;padding:24px}
+.inquiry-page .panel h2{margin-bottom:8px;font-size:21px}
+.inquiry-page .offer-request form,.offer-fields{padding:0;margin:0;border:0;min-width:0}
+.inquiry-page .offer-request{margin:0}
+.inquiry-page .product-options{margin:12px 0 0}
+.inquiry-page .product-option{padding:13px;min-width:0}
+.inquiry-page .product-option.field{margin:0;gap:3px}
+.inquiry-page .product-option.field input{width:100%;max-width:116px}
+.inquiry-contact{display:grid;grid-template-columns:minmax(115px,1fr) minmax(0,2fr);gap:14px;margin:5px 0}
+.inquiry-contact .field{margin:0;min-width:0}
+.inquiry-selection>.fine-print{margin:12px 0 0;font-size:12px}
+.inquiry-page .summary-row{padding:7px 0}
+.inquiry-page .summary-total{padding-top:14px}
+.offer-delivery{display:flex;align-items:center;gap:9px;font-size:13px;line-height:1.4;cursor:pointer;padding:10px 0 14px}
+.offer-delivery input{width:18px;height:18px;flex:none;margin:0;accent-color:var(--navy)}
+.offer-contact,.offer-receipt button{border:0;background:none;color:var(--navy);cursor:pointer;text-decoration:underline;text-underline-offset:3px;padding:4px 0}
+.offer-contact{margin:12px auto 0}
+.offer-receipt{overflow-wrap:anywhere}
+.offer-receipt button{margin-top:10px;font-size:13px}
+.offer-receipt h2{font-size:18px}
+.inquiry-page .offer-fields>.button{margin-top:0}
+.offer-request .message-error{color:#8e302b}
+@media(max-width:760px){
+  .inquiry-page .page-intro{padding:16px 0}
+  .inquiry-page .breadcrumbs{display:none}
+  .inquiry-page .page-intro p{font-size:13px}
+  .inquiry-page .checkout-layout{padding-top:16px;gap:4px}
+  .inquiry-page .panel{padding:16px}
+  .inquiry-page .product-option{padding:10px}
+  .inquiry-page .product-option.field input{font-size:16px}
+  .inquiry-page .product-option.field span{font-size:11px}
+  .inquiry-contact{grid-template-columns:1fr;gap:8px}
+  .inquiry-contact .field{gap:3px;margin:0}
+  .inquiry-contact .field input{padding:8px 10px}
+  .offer-delivery{font-size:12px}
+}

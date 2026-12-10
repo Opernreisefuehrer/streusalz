@@ -8,6 +8,7 @@ import { siteUrl, seller } from "./config";
 import { berlinDate } from "./delivery-date";
 
 export type Offer = {
+  availability?: true | string;
   tonnes: number;
   items: (LoadItem & { netCents: number })[];
   stops: { postcode: string; tonnes: number; netCents: number }[];

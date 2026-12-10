@@ -60,6 +60,18 @@ describe("offer requests", () => {
     expect(pdf.getPage(0).node.Annots()?.size()).toBe(3);
     expect(sendMail).not.toHaveBeenCalled();
   });
+  it("forwards an optional delivery date to the seller without sending the customer offer early", async () => {
+    const client = new PGlite();
+    const db = embeddedDatabase(client);
+    try {
+      const id = await enqueueOffer(db, "contact@example.invalid", { ...choice, availability: "2027-01-20" });
+      sendMail.mockResolvedValueOnce({ accepted: ["internal@example.invalid"], rejected: [] });
+      expect((await sendNotices(db, id)).sent).toBe(1);
+      expect(sendMail.mock.calls[0][0].text).toContain("20.01.2027");
+      expect(sendMail.mock.calls[0][0].to).toBe("internal@example.invalid");
+      expect((await sendDueOffers(db, open)).sent).toBe(0);
+    } finally { await client.close(); }
+  });
   it("queues once, waits at least fifteen minutes, retries failures and removes successful requests", async () => {
     const client = new PGlite();
     const db = embeddedDatabase(client);

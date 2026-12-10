@@ -16,6 +16,7 @@ const input = z.object({
   email: z.string().trim().pipe(z.email("Bitte prüfen Sie Ihre E-Mail-Adresse.").max(254)),
   kind: z.enum(["postcode", "quote"]),
   token: z.string().min(10).max(16000),
+  availability: z.union([z.literal(true), z.iso.date("Bitte prüfen Sie den Wunschtermin.")]).optional(),
 }).strict();
 const clock = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Europe/Berlin", weekday: "short", hour: "2-digit", hourCycle: "h23",
@@ -90,8 +91,9 @@ export async function requestOffer(request: Request) {
     phoneNumber();
     if ((process.env.CRON_SECRET?.length ?? 0) < 32) throw new AppError("Versand derzeit nicht verfügbar.", 503);
     await rateLimit(request, "offer", 6);
-    const { email, token, kind } = await readJson(request, input);
+    const { email, token, kind, availability } = await readJson(request, input);
     const snapshot = offerDetails(kind, token);
+    if (availability) snapshot.availability = availability;
     await limitKey("offer-email:" + digest(email.toLowerCase()), 3, 3600);
     const db = await database();
     const id = await enqueueOffer(db, email, snapshot);
@@ -113,6 +115,10 @@ function notice(row: Row) {
     text: [
       "Unverbindliche Angebotsanfrage · " + number,
       "Kontakt   " + row.email,
+      ...(price.availability ? [
+        "Bitte Verfügbarkeit und Liefertermin prüfen und dem Kunden separat antworten.",
+        ...(typeof price.availability === "string" ? ["Wunschtermin   " + price.availability.split("-").reverse().join(".")] : []),
+      ] : []),
       ...price.stops.map(s => `Liefer-PLZ ${s.postcode} · ${s.tonnes} t`),
       "",
       ...price.items.map(i => `${i.tonnes} t ${PRODUCTS[i.product].shortName} · ${money(Math.round(i.netCents / i.tonnes))} netto je t`),
