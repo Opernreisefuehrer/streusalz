@@ -184,8 +184,12 @@ test("postcode all-in price appears automatically and is preserved during addres
   await expect(orderShortcut).toHaveCount(0);
   await expect(summary.getByText("Pro 25-kg-Sack netto inkl. Lieferung", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Aktuellen Preis anzeigen/ })).toBeDisabled();
+  const priceHint = page.getByText(/PLZ eingeben .*Ihr aktueller Preis inklusive Lieferung/);
+  await expect(priceHint).toBeVisible();
   await postcode.fill("55118");
   await expect(page.getByRole("status").filter({ hasText: "Aktueller Preis inkl. Lieferung" })).toContainText("8.635,00");
+  await expect(priceHint).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "GeoNames" })).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: "Aktueller Preis inkl. Lieferung" })).toHaveCSS("background-color", "rgb(237, 247, 239)");
   await expect(page.getByRole("status").filter({ hasText: "Aktueller Preis inkl. Lieferung" })).toHaveCSS("color", "rgb(39, 97, 53)");
   await expect(summary).toHaveCSS("background-color", "rgb(237, 247, 239)");
@@ -218,6 +222,7 @@ test("postcode all-in price appears automatically and is preserved during addres
   await expect(summary).toContainText("Teststraße 1, 55118 Mainz");
   const confirmed = page.getByRole("status").filter({ hasText: "Lieferadresse übernommen." });
   await expect(confirmed).toContainText("Sie können jetzt bestellen.");
+  await expect(priceHint).toHaveCount(0);
   await expect(confirmed).toHaveCSS("background-color", "rgb(237, 247, 239)");
   await expect(page.locator('.message-error[role="alert"]')).toHaveCount(0);
   await expect(summary).toHaveCSS("background-color", "rgb(237, 247, 239)");
