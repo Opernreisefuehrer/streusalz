@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { PRODUCTS, TRUCK_TONNES, money, deliveryEstimate, productLabel, type Product, type LoadItem } from "@/lib/catalog";
 import { quoteInputSchema, type Participant } from "@/lib/validation";
 import type { PostcodePrice, Quote } from "@/lib/pricing";
+import { OfferRequest } from "./offer-request";
 import { AppError } from "@/lib/errors";
 
 const emptyAddress = () => ({ street: "", postcode: "", city: "" });
@@ -20,10 +21,10 @@ function CheckoutNotice({ issue, enquiryHref }: { issue: Error; enquiryHref: str
     {manual && <p><a className="button button-secondary" href={enquiryHref}>Persönliches Lieferangebot anfragen</a></p>}
   </div>;
 }
-export function Checkout({ initialProduct, community, enabled, legalVersion }: { initialProduct: Product; community: boolean; enabled: boolean; legalVersion: string }) {
-  const [product, setProduct] = useState<Product>(initialProduct);
-  const [loadItems, setLoadItems] = useState<LoadItem[]>();
-  const [participants, setParticipants] = useState<Participant[]>(community ? [emptyParticipant(0), emptyParticipant(0), emptyParticipant(0)] : [emptyParticipant(TRUCK_TONNES)]);
+export function Checkout({ initialProduct, community, enabled, legalVersion, initialSelection, requestOnly = false }: { requestOnly?: boolean; initialSelection?: { postcode: string; items: LoadItem[] }; initialProduct: Product; community: boolean; enabled: boolean; legalVersion: string }) {
+  const [product, setProduct] = useState<Product>(initialSelection?.items[0]?.product ?? initialProduct);
+  const [loadItems, setLoadItems] = useState<LoadItem[] | undefined>(initialSelection && initialSelection.items.length > 1 ? initialSelection.items : undefined);
+  const [participants, setParticipants] = useState<Participant[]>(community ? [emptyParticipant(0), emptyParticipant(0), emptyParticipant(0)] : [{ ...emptyParticipant(initialSelection?.items.reduce((sum, item) => sum + item.tonnes, 0) ?? TRUCK_TONNES), address: { ...emptyAddress(), postcode: initialSelection?.postcode ?? "" } }]);
   const [separateBilling, setSeparateBilling] = useState<boolean[]>(community ? [false, false, false] : [false]);
   const [quote, setQuote] = useState<{ quote: Quote; token: string } | null>(null);
   const [postcodePrice, setPostcodePrice] = useState<{ price: PostcodePrice; token: string } | null>(null);
@@ -40,6 +41,7 @@ export function Checkout({ initialProduct, community, enabled, legalVersion }: {
   const validTotal = Number.isSafeInteger(total) && total >= TRUCK_TONNES && total % TRUCK_TONNES === 0 && participants.every(participant => participant.tonnes > 0) && (!isCommunity || total === TRUCK_TONNES) && (!loadItems || loadItems.every(item => Number.isSafeInteger(item.tonnes) && item.tonnes >= TRUCK_TONNES && item.tonnes % TRUCK_TONNES === 0));
   const postcode = participants[0].address.postcode;
   const currentPrice = quote?.quote ?? (!isCommunity ? postcodePrice?.price : undefined);
+  const offer = quote ? { kind: "quote" as const, token: quote.token } : !isCommunity && postcodePrice ? { kind: "postcode" as const, token: postcodePrice.token } : null;
   const sackPrice = currentPrice?.items?.find(item => item.product === "bags") ?? (product === "bags" && !loadItems && currentPrice ? { tonnes: total, netCents: currentPrice.netCents } : undefined);
   const priceInput = JSON.stringify({ product, postcode, tonnes: total, ...(loadItems ? { items: loadItems } : {}) });
   const canPrice = !isCommunity && validTotal && /^\d{5}$/.test(postcode);
@@ -162,7 +164,7 @@ export function Checkout({ initialProduct, community, enabled, legalVersion }: {
       <label className="field">Ort<input required maxLength={160} autoComplete={billing ? "billing address-level2" : "shipping address-level2"} value={address.city} onChange={event => update(index, { [key]: { ...address, city: event.target.value } }, !billing)} /></label>
     </>;
   };
-  return <div className="container checkout-layout"><form ref={formRef} onSubmit={submit}>
+  return <div className="container checkout-layout"><form ref={formRef} onSubmit={requestOnly ? event => event.preventDefault() : submit}>
     <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
       <section className="panel"><p className="eyebrow">01 · MENGE & PREIS</p><h2>Was benötigen Sie?</h2><p>{isCommunity ? "Wählen Sie eine Gebindeart für die gemeinsame 24-Tonnen-Ladung." : "Wählen Sie je Gebindeart die Anzahl der 24-Tonnen-Ladungen. Mit 0 wählen Sie eine Gebindeart ab."}</p><div className="product-options">{(Object.keys(PRODUCTS) as Product[]).map(key => isCommunity ? <label className="product-option" key={key}><input type="radio" name="product" value={key} checked={product === key} onChange={() => { setProduct(key); setLoadItems(undefined); setQuote(null); setPostcodePrice(null); setPriceError(null); setError(null); setPricingBusy(false); requestId.current = null; }} /><b>{PRODUCTS[key].shortName}</b><span>{PRODUCTS[key].unit}</span><strong>Preis inkl. Lieferung</strong></label> : <label className={`product-option field${tonnesFor(key) > 0 ? " product-option-selected" : ""}`} key={key}><b>{PRODUCTS[key].shortName}</b><span>{PRODUCTS[key].unit} · 24 t je Ladung</span><span>Anzahl</span><input aria-label={`${PRODUCTS[key].shortName}: Anzahl der 24-t-Ladungen`} required type="number" min={0} step={1} value={tonnesFor(key) / TRUCK_TONNES} onChange={event => configureLoads((Object.keys(PRODUCTS) as Product[]).map(current => ({ product: current, tonnes: current === key ? Number(event.target.value) * TRUCK_TONNES : tonnesFor(current) })))} /><span className="field-help">{tonnesFor(key)} t · {key === "bags" ? `${tonnesFor(key)} Paletten · ${tonnesFor(key) * 40} Säcke` : `${tonnesFor(key)} BigBags`}</span></label>)}</div>
         {!isCommunity && <>
@@ -172,15 +174,16 @@ export function Checkout({ initialProduct, community, enabled, legalVersion }: {
           </div>
           {loadItems && <p className="fine-print">Beispiel: 24 t BigBags + 24 t 25-kg-Sackware = 48 t in einer Bestellung, geliefert mit zwei Lkw. Sie erhalten eine gemeinsame Rechnung.</p>}
           <button type="button" className="button full-width" disabled={!validTotal || !/^\d{5}$/.test(postcode) || pricingBusy} onClick={() => { setQuote(null); setPostcodePrice(null); setPriceError(null); setPriceRefresh(current => current + 1); }}>Aktuellen Preis anzeigen ↗</button>
-          {!currentPrice && <p className="fine-print">PLZ eingeben – Ihr aktueller Preis inklusive Lieferung erscheint automatisch. Der Preis gilt für die gewählte Menge und Gebindeart 30 Minuten, längstens bis zum Tageswechsel. Straße und Hausnummer innerhalb derselben PLZ ändern ihn nicht. PLZ-Koordinaten: <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>).</p>}
+          {!currentPrice && <p className="fine-print">PLZ eingeben – Ihr aktueller Preis inklusive Lieferung erscheint automatisch. Unser Angebot ist freibleibend, solange der Vorrat reicht. Straße und Hausnummer innerhalb derselben PLZ ändern ihn nicht. PLZ-Koordinaten: <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>).</p>}
           {pricingBusy && <p role="status">Ihr aktueller Preis wird berechnet …</p>}
           {postcodePrice && <div className="message message-success price-success" role="status"><b>Aktueller Preis inkl. Lieferung: {money(postcodePrice.price.netCents)} netto</b><br />Gesamtpreis für {total} Tonnen nach {postcode}, zzgl. 19 % MwSt.</div>}
+          {!requestOnly && postcodePrice && <button className="offer-jump" type="button" onClick={() => document.getElementById("offer-toggle")?.click()}>Unverbindliches Angebot per E-Mail</button>}
           {priceError && <CheckoutNotice issue={priceError} enquiryHref={enquiryHref} />}
         </>}
         <div className="summary-row"><span>Gesamtmenge</span><strong>{total} Tonnen · {validTotal ? `${total / TRUCK_TONNES} Lkw-Ladung${total === TRUCK_TONNES ? "" : "en"}` : "Menge prüfen"}</strong></div>
         {!validTotal && <div className="message message-error" role="alert">{isCommunity ? <>Eine Gemeinschaftsbestellung teilt genau 24 Tonnen einer Gebindeart. Bitte unten bei jedem Auftraggeber die Teilmenge im Feld „Menge in vollen Tonnen“ eintragen. <a href="#teilmenge-0" className="text-link">Zur Mengeneingabe ↓</a></> : "Je Gebindeart sind volle 24-Tonnen-Ladungen erforderlich: 24, 48, 72 … Tonnen. Bitte Ihre Bestellmenge anpassen."}</div>}
       </section>
-      <section className="panel"><p className="eyebrow">{isCommunity ? "02 · AUFTRAGGEBER & LIEFERADRESSEN" : "02 · RECHNUNGSEMPFÄNGER & LIEFERADRESSE"}</p><h2>{isCommunity ? "Ihre Bestellgemeinschaft" : "Ihr Unternehmen oder Ihre Einrichtung"}</h2><p>{isCommunity ? "Jeder Auftraggeber erhält seine eigene Rechnung für seinen Gesamtpreis inklusive Lieferung." : "Sie bestellen für ein Unternehmen oder einen öffentlichen Auftraggeber und erhalten eine Rechnung. Die Lieferanschrift gilt auch als Rechnungsanschrift, sofern Sie keine abweichende angeben."} Lieferung nur innerhalb Deutschlands.</p>
+      {!requestOnly && <><section className="panel"><p className="eyebrow">{isCommunity ? "02 · AUFTRAGGEBER & LIEFERADRESSEN" : "02 · RECHNUNGSEMPFÄNGER & LIEFERADRESSE"}</p><h2>{isCommunity ? "Ihre Bestellgemeinschaft" : "Ihr Unternehmen oder Ihre Einrichtung"}</h2><p>{isCommunity ? "Jeder Auftraggeber erhält seine eigene Rechnung für seinen Gesamtpreis inklusive Lieferung." : "Sie bestellen für ein Unternehmen oder einen öffentlichen Auftraggeber und erhalten eine Rechnung. Die Lieferanschrift gilt auch als Rechnungsanschrift, sofern Sie keine abweichende angeben."} Lieferung nur innerhalb Deutschlands.</p>
         {participants.map((participant, index) => <div className="participant-block" key={index}>
           <div className="participant-heading"><h3>{isCommunity ? `${String.fromCharCode(65 + index)} · Auftraggeber & Lieferung` : "Rechnungsempfänger & Lieferung"}</h3>{index > 0 && <button type="button" className="button button-secondary button-small" onClick={() => removeParticipant(index)}>Entfernen</button>}</div>
           <div className="field-grid">
@@ -203,14 +206,15 @@ export function Checkout({ initialProduct, community, enabled, legalVersion }: {
         </details>
       </section>
       <section id="bestellabschluss" tabIndex={-1} className="panel"><p className="eyebrow">03 · PREIS & ABSCHLUSS</p><h2>Erst Klarheit. Dann bestellen.</h2><p>{isCommunity ? "Ihr Gesamtpreis enthält die Lieferung an alle angegebenen Adressen. Jeder Auftraggeber sieht seinen eigenen Rechnungsbetrag." : "Wir prüfen Ihre Liefer-PLZ und übernehmen Straße, Hausnummer und Ort wie eingegeben. Die genaue Lieferbarkeit klären wir anschließend mit Ihnen. Ihr angezeigter PLZ-Preis bleibt bei gleicher Menge und Gebindeart unverändert."}</p><button className="button full-width" type="button" disabled={!validTotal || pricingBusy} onClick={calculate}>{isCommunity ? "Lieferadresse prüfen" : "PLZ prüfen"} & Gesamtpreis bestätigen ↗</button>
-        {quote && <><div className="message message-success price-success" role="status"><b>{isCommunity ? "Lieferadressen bestätigt." : "Lieferadresse übernommen."}</b> Ihr Gesamtpreis inklusive Lieferung ist bestätigt. Sie können jetzt bestellen.</div><p className="fine-print">{isCommunity ? "Die bestätigten Lieferadressen" : "Ihre eingegebene Lieferadresse"} finden Sie in der Preisübersicht. Der Preis gilt 30 Minuten ab Preisabruf, längstens bis zum Tageswechsel; die Bestätigung verlängert diese Frist nicht. Liefertermine sind voraussichtlich und unverbindlich.</p></>}
+        {quote && <><div className="message message-success price-success" role="status"><b>{isCommunity ? "Lieferadressen bestätigt." : "Lieferadresse übernommen."}</b> Ihr Gesamtpreis inklusive Lieferung ist bestätigt. Sie können jetzt bestellen.</div><p className="fine-print">{isCommunity ? "Die bestätigten Lieferadressen" : "Ihre eingegebene Lieferadresse"} finden Sie in der Preisübersicht. Angebot freibleibend, solange der Vorrat reicht. Liefertermin nach Vereinbarung.</p></>}
         <label className="checkbox"><input name="business" type="checkbox" required /><span>{isCommunity ? "Ich bestelle ausschließlich für Unternehmen oder öffentliche Auftraggeber und bin zur Bestellung für alle angegebenen Auftraggeber berechtigt. Alle Mengen und Lieferadressen sind mit den Teilnehmern abgestimmt." : "Ich bestelle für ein Unternehmen oder einen öffentlichen Auftraggeber und bin zur Bestellung für den angegebenen Auftraggeber berechtigt. Ich bestelle nicht als Privatkunde."}</span></label>
         <label className="checkbox"><input name="terms" type="checkbox" required /><span>Ich akzeptiere die <Link href="/agb" target="_blank">AGB</Link> und stimme dem Versand von Rechnungen und Lieferscheinen als PDF per E-Mail zu. Die <Link href="/datenschutz" target="_blank">Datenschutzhinweise</Link>, auch zur Adressprüfung und Routenberechnung, habe ich gelesen.</span></label>
         <p className="fine-print">Mit Ihrer Bestellung geben Sie ein verbindliches Kaufangebot ab. Für Unternehmer und öffentliche Auftraggeber besteht kein gesetzliches Widerrufsrecht.</p>
         <p className="fine-print">Kauf auf Rechnung. Zahlungsziel: 14 Tage nach tatsächlicher Lieferung. Zahlbar ohne Abzug. Kein Skonto. Nach Bestellung erhalten Sie eine Eingangsbestätigung. Wir stimmen die Lieferung mit Ihnen ab; anschließend erhalten Sie Ihre Auftragsbestätigung und Rechnung per E-Mail. Lkw-Zufahrt und Entladung sind vorab abzustimmen.</p>
         <button type="submit" className="button full-width" disabled={!quote || !enabled}>{quote ? `Zahlungspflichtig bestellen · ${money(quote.quote.grossCents)}` : "Zahlungspflichtig bestellen"}</button>
         {!enabled && <div className="message message-info">Die Online-Bestellung ist in dieser Vorschau gesperrt. Wir beraten Sie gerne unter <a href="mailto:info@streusalz-grosshandel.de">info@streusalz-grosshandel.de</a>.</div>}
-      </section>
+      </section></>}
+      {requestOnly && <p className="fine-print">Mehrere Lieferadressen? <Link className="text-link" href="/bestellen?gemeinschaft=1">Gemeinschaftsbestellung berechnen</Link></p>}
     </fieldset>
     {busy && <p className="loading-label" role="status">Ihre Anfrage wird verarbeitet. Bitte warten …</p>}
     {error && <CheckoutNotice issue={error} enquiryHref={enquiryHref} />}
@@ -223,8 +227,9 @@ export function Checkout({ initialProduct, community, enabled, legalVersion }: {
       <div className="summary-row"><span>19 % MwSt.</span><b>{money(currentPrice.vatCents)}</b></div>
       <div className="summary-row"><span>Gesamt brutto inkl. Lieferung</span><span>{money(currentPrice.grossCents)}</span></div>
       {quote?.quote.lines.map((line, index) => <div className="quote-line" key={index}><h3>{isCommunity && `${String.fromCharCode(65 + index)} · `}{participants[index].company || (isCommunity ? `Auftraggeber ${index + 1}` : "Ihr Unternehmen / Ihre Einrichtung")} · {line.tonnes} t</h3><p>{line.resolvedAddress}</p><div className="summary-row"><span>{isCommunity ? "Teilrechnung brutto inkl. Lieferung" : "Rechnung brutto inkl. Lieferung"}</span><b>{money(line.grossCents)}</b></div><p>Lieferzeit: <b>{deliveryEstimate(line)}</b></p></div>)}
-    </> : <div className="message message-info">{isCommunity ? "Geben Sie Lieferadressen und Mengen ein und berechnen Sie Ihren Gesamtpreis inklusive Lieferung." : "Geben Sie im Bestellformular Ihre Liefer-PLZ ein. Ihr aktueller Preis inklusive Lieferung erscheint automatisch."}</div>}
-    {currentPrice && <button type="button" className="button full-width" aria-controls="bestellabschluss" disabled={busy || pricingBusy} onClick={continueOrder}>Jetzt bestellen <span aria-hidden="true">↗</span></button>}
-    <p className="fine-print">Alle Preise inklusive Lieferung. Nettopreise zzgl. 19 % MwSt.; der Bruttobetrag enthält die Umsatzsteuer. Einzelpreise sind auf Cent gerundet; maßgeblich ist der Gesamtpreis. Nur für Gewerbetreibende und öffentliche Auftraggeber, z. B. Städte und Gemeinden. Kein Verkauf an Privatkunden.</p>
+    </> : <div className="message message-info">{isCommunity ? "Geben Sie Lieferadressen und Mengen ein und berechnen Sie Ihren Gesamtpreis inklusive Lieferung." : "Geben Sie Ihre Liefer-PLZ ein. Ihr aktueller Preis inklusive Lieferung erscheint automatisch."}</div>}
+    {!requestOnly && currentPrice && <button type="button" className="button full-width" aria-controls="bestellabschluss" disabled={busy || pricingBusy} onClick={continueOrder}>Jetzt bestellen <span aria-hidden="true">↗</span></button>}
+    {offer && <OfferRequest expanded={requestOnly} key={offer.token} offer={offer} enabled={enabled} postcode={postcode} tonnes={total} products={productLabel(product, loadItems)} />}
+    <p className="fine-print">Angebot freibleibend, solange der Vorrat reicht. Alle Preise inklusive Lieferung. Nettopreise zzgl. 19 % MwSt.; der Bruttobetrag enthält die Umsatzsteuer. Einzelpreise sind auf Cent gerundet; maßgeblich ist der Gesamtpreis. Nur für Gewerbetreibende und öffentliche Auftraggeber, z. B. Städte und Gemeinden. Kein Verkauf an Privatkunden.</p>
   </aside></div>;
 }
